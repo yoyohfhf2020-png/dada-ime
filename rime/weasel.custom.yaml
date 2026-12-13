@@ -1,0 +1,66 @@
+# 达达DaDa · 晴蓝 / 深蓝。小狼毫默认颜色格式为 AABBGGRR。
+patch:
+  "style/color_scheme": dada_day
+  "style/color_scheme_dark": dada_night
+  "style/font_face": "Microsoft YaHei UI, Segoe UI Emoji"
+  "style/label_font_face": "Segoe UI:semibold, Microsoft YaHei UI"
+  "style/comment_font_face": "Microsoft YaHei UI"
+  "style/font_point": 14
+  "style/label_font_point": 10
+  "style/comment_font_point": 10
+  "style/horizontal": true
+  "style/inline_preedit": false
+  "style/preedit_type": composition
+  "style/label_format": "%s"
+  "style/hover_type": semi_hilite
+  "style/antialias_mode": grayscale
+  "style/layout/align_type": center
+  "style/layout/min_width": 132
+  "style/layout/max_width": 720
+  "style/layout/border_width": 1
+  "style/layout/margin_x": 16
+  "style/layout/margin_y": 12
+  "style/layout/spacing": 12
+  "style/layout/candidate_spacing": 23
+  "style/layout/hilite_spacing": 6
+  "style/layout/hilite_padding_x": 8
+  "style/layout/hilite_padding_y": 5
+  "style/layout/round_corner": 7
+  "style/layout/corner_radius": 13
+  "style/layout/shadow_radius": 7
+  "style/layout/shadow_offset_x": 0
+  "style/layout/shadow_offset_y": 3
+  "preset_color_schemes/dada_day":
+    name: "达达DaDa · 晴蓝"
+    author: "DaDa"
+    back_color: 0xFFFFFF
+    border_color: 0xF2E6DA
+    shadow_color: 0x204A3214
+    text_color: 0x765941
+    hilited_text_color: 0xD4401B
+    hilited_back_color: 0xFFFFFF
+    candidate_text_color: 0x392312
+    candidate_back_color: 0xFFFFFF
+    label_color: 0x917761
+    comment_text_color: 0xC45228
+    hilited_candidate_back_color: 0xF35217
+    hilited_candidate_text_color: 0xFFFFFF
+    hilited_label_color: 0xFFF2E8
+    hilited_comment_text_color: 0xFFECDC
+  "preset_color_schemes/dada_night":
+    name: "达达DaDa · 深蓝"
+    author: "DaDa"
+    back_color: 0x312014
+    border_color: 0x563B28
+    shadow_color: 0x500A0500
+    text_color: 0xE4C4AB
+    hilited_text_color: 0xFFD18E
+    hilited_back_color: 0x312014
+    candidate_text_color: 0xFFFAF5
+    candidate_back_color: 0x312014
+    label_color: 0xC3AB98
+    comment_text_color: 0xFFDCA1
+    hilited_candidate_back_color: 0xF35217
+    hilited_candidate_text_color: 0xFFFFFF
+    hilited_label_color: 0xFFF2E8
+    hilited_comment_text_color: 0xFFECDC
