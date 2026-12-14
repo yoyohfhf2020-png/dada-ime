@@ -20,8 +20,8 @@ using Forms=System.Windows.Forms;
 [assembly: AssemblyTitle("达达DaDa")]
 [assembly: AssemblyProduct("达达DaDa")]
 [assembly: AssemblyDescription("达达DaDa · 本地输入与翻译")]
-[assembly: AssemblyVersion("2.2.0.0")]
-[assembly: AssemblyFileVersion("2.2.0.0")]
+[assembly: AssemblyVersion("2.3.0.0")]
+[assembly: AssemblyFileVersion("2.3.0.0")]
 
 namespace DaDa {
     sealed partial class App {
@@ -38,6 +38,7 @@ namespace DaDa {
         TextBox input,output;
         Button[] tabs;
         Forms.NotifyIcon tray;
+        Forms.ToolStripItem scriptItem;
         Preferences cfg;
         Freshness clock;
         IntPtr hwnd;
@@ -75,6 +76,7 @@ namespace DaDa {
                     Assets.Root=Path.Combine(Assets.Folder,"Rime");
                     Weasel.ExtractInstaller();
                     Weasel.InstallTo(Assets.Root,"DaDa_1234abcd");
+                    if(Weasel.InputScript(Assets.Root,true)!='T'||Weasel.InputScript(Assets.Root,true)!='S')return 5;
                     Weasel.Restore(Assets.Root);
                     var checkApp=new Application{ShutdownMode=ShutdownMode.OnExplicitShutdown};
                     var checkPanel=new App();
@@ -162,18 +164,24 @@ namespace DaDa {
             activeSource=Native.AddClipboardFormatListener(hwnd);
             var icon=new System.Drawing.Icon(Resource("DA.ico"),Forms.SystemInformation.SmallIconSize);
             tray=new Forms.NotifyIcon{Icon=icon,Text=Name,Visible=true};
-            var menu=new Forms.ContextMenuStrip();
-            menu.Items.Add("打开达达DaDa",null,(o,e)=>Show());
-            menu.Items.Add("接入与设置",null,(o,e)=>{Show();Options(true);});
-            menu.Items.Add(new Forms.ToolStripSeparator());
-            menu.Items.Add("退出",null,(o,e)=>Quit());
-            tray.ContextMenuStrip=menu;
+            tray.ContextMenuStrip=TrayMenu();
             tray.MouseClick+=(o,e)=>{if(e.Button==Forms.MouseButtons.Left)Show();};
             Configure();
             ConnectPipe();
             quiet=false;
             refresh.Start();
             if(!hidden)Show();
+        }
+        Forms.ContextMenuStrip TrayMenu(){
+            var menu=new Forms.ContextMenuStrip();
+            menu.Items.Add("打开达达DaDa",null,(o,e)=>Show());
+            scriptItem=menu.Items.Add("切换简繁输入",null,(o,e)=>ToggleScript());
+            menu.Items.Add("接入与设置",null,(o,e)=>{Show();Options(true);});
+            menu.Items.Add(new Forms.ToolStripSeparator());
+            menu.Items.Add("退出",null,(o,e)=>Quit());
+            menu.Opening+=(o,e)=>{if(!installing)ProfileStatus();};
+            RenderScript();
+            return menu;
         }
         void Configure() {
             var lines=new List<string>();
@@ -276,7 +284,7 @@ namespace DaDa {
             Ui<Border>("Options").Visibility=state?Visibility.Visible:Visibility.Collapsed;
             Ui<Grid>("Body").Visibility=state?Visibility.Collapsed:Visibility.Visible;
             Btn("Help").Content=state?"返回面板":"接入与设置";
-            if(!state){if(input.Text.Length==0&&!busy)ResetOutput();input.Focus();}
+            if(!state){RenderScript();if(input.Text.Length==0&&!busy)ResetOutput();input.Focus();}
             else {
                 if(!installing)ProfileStatus();
                 Ui<ScrollViewer>("SettingsScroll").ScrollToTop();

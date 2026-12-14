@@ -7,16 +7,26 @@
   &nbsp; · &nbsp; <a href="https://github.com/yoyohfhf2020-png/dada-ime/releases/latest/download/SHA256SUMS.txt">SHA-256 校验值</a>
 </p>
 
-**一个 EXE 就能安装 Windows 输入法。** 内置[小狼毫 0.17.4](https://github.com/rime/weasel/tree/0.17.4)（[源码与构建说明](THIRD_PARTY.md)）和 [amzxyz 等贡献者的万象拼音 Lite v18.4.0 词库](https://github.com/amzxyz/rime-wanxiang/releases/tag/v18.4.0)（七张词表合并，[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）。安装、打字、离线查词和简繁转换无需联网。
+**一个 EXE 就能安装 Windows 输入法。** 内置[小狼毫 0.17.4](https://github.com/rime/weasel/tree/0.17.4)（[源码与构建说明](THIRD_PARTY.md)）和 [amzxyz 等贡献者的万象拼音 Lite v18.4.0 词库](https://github.com/amzxyz/rime-wanxiang/releases/tag/v18.4.0)（七张中文词表和英文词表，[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）。安装、打字、离线查词和简繁转换无需联网。
+
+### 2.3.0 本地预览
+
+以下功能已加入源码。上方公开下载入口仍指向已发布版本。
+
+| 中文模式下的操作 | 结果 |
+| --- | --- |
+| 输入 `gmail` 或 `hello` | 英文排第一，空格确认，中文候选仍可选。`you`、`women` 等与拼音重合的词保留中文首选。 |
+| 输入 `nihao.` 或 `hello!` | 直接上屏「你好。」或「hello！」，无需另外选择标点。按 **Ctrl + .** 可以改用半角标点。 |
+| 切换打字简繁 | 点面板右下角的简繁按钮，或在「接入与设置」、DA 托盘右键菜单、**F4** 菜单中切换。下一次输入 `wangluo` 即可选「网络」或「網絡」。 |
 
 <p align="center"><img src="docs/setup.png" width="500" alt="达达DaDa 首次启动，点击安装输入法即可开始离线安装"></p>
 
 ## 下载后怎么用
 
-适用于 Windows 10 / 11 x64，需要 .NET Framework 4.8。程序未签名，请核对下载来源和 SHA-256。建议将 EXE 放在固定位置。**从 2.1.0 升级时先右键托盘 DA 图标退出旧版**，再双击新版。
+适用于 Windows 10 / 11 x64，需要 .NET Framework 4.8。程序未签名，请核对下载来源和 SHA-256。建议将 EXE 放在固定位置。**升级时先右键托盘 DA 图标退出旧版**，再双击新版。
 
-1. 首次打开点 **安装输入法**。核对提示，在 Windows 授权窗口允许运行内置的 `weasel-0.17.4.0-installer.exe`。已有小狼毫请点「启用达达方案」，已接入旧版请点「添加万象拼音」。首次编译词库可能需要几分钟。
-2. 显示「输入法已就绪」后，在记事本或聊天框中按 **Win + 空格** 选择 **小狼毫**。按 **F4** 可以选择「达达DaDa · 万象拼音」「达达DaDa · 简体」或「达达DaDa · 繁體」。
+1. 首次打开点 **安装输入法**。核对提示，在 Windows 授权窗口允许运行内置的 `weasel-0.17.4.0-installer.exe`。已有小狼毫请点「启用达达方案」。从 2.1.0 升级点「添加万象拼音」，从 2.2.0 升级点「更新输入规则」。首次编译词库可能需要几分钟。
+2. 显示「输入法已就绪」后，在记事本或聊天框中按 **Win + 空格** 选择 **小狼毫** 或已改名的 **达达DaDa**。按 **F4** 可以选择「达达DaDa · 万象拼音」「达达DaDa · 简体」或「达达DaDa · 繁體」。
 3. 试打 `kuajingdianshang` 选择「跨境电商」。输入 `nihao`，在「你好」还在候选框时按 **Ctrl + Y**，首位会出现 **Hello**。按空格确认英文，选第二项保留中文，再按一次 **Ctrl + Y** 取消英文候选。
 
 程序、托盘和达达方案使用蓝白 DA 图标。需要更改 **Win + 空格** 列表的图标时，请到「接入与设置」选择「在 Win + 空格中使用 DA 图标」。这项可选设置需要管理员授权，影响本机所有账户的简体中文小狼毫，可以恢复。键盘名称仍为「小狼毫」。

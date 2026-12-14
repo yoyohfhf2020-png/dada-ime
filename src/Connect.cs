@@ -16,6 +16,11 @@ namespace DaDa {
         ImeState ime;
         Func<string,ImeState> inspect=Weasel.Inspect;
         void BindSetup(){
+            Btn("Script").Click+=(o,e)=>ToggleScript();
+            Btn("ScriptSetting").Click+=(o,e)=>ToggleScript();
+            win.Activated+=(o,e)=>RenderScript();
+            Btn("Script").MouseEnter+=(o,e)=>RenderScript();
+            Btn("ScriptSetting").MouseEnter+=(o,e)=>RenderScript();
             Btn("Setup").Click+=(o,e)=>{
                 if(installing)return;
                 ProfileStatus();
@@ -24,7 +29,7 @@ namespace DaDa {
             Btn("Install").Click+=(o,e)=>{
                 if(ime==ImeState.Ready){
                     Options(false);
-                    if(input.Text.Length==0)Txt("Hint").Text="Win + 空格切到小狼毫，再输入 nihao，按 Ctrl + Y";
+                    if(input.Text.Length==0)Txt("Hint").Text="切到达达中文模式，试打 hello! 或 nihao.";
                 }else ChangeProfile(false);
             };
             Btn("Refresh").Click+=(o,e)=>{ProfileStatus();ConnectPipe();};
@@ -42,7 +47,7 @@ namespace DaDa {
             Btn("Off").Click+=(o,e)=>SaveModel(true);
             Btn("Licenses").Click+=(o,e)=>{
                 try{
-                    string folder=Path.Combine(Assets.Folder,"licenses-2.2.0");
+                    string folder=Path.Combine(Assets.Folder,"licenses-2.3.0");
                     foreach(var name in Assembly.GetExecutingAssembly().GetManifestResourceNames().Where(n=>n.StartsWith("license.",StringComparison.Ordinal))){
                         string path=Path.Combine(folder,Path.GetFileName(name.Substring(8)));
                         if(!File.Exists(path))Assets.Create(path,Assets.Data(name));
@@ -71,6 +76,42 @@ namespace DaDa {
         void ProfileStatus(){
             RenderProfile(inspect(Assets.Root));
         }
+        void RenderScript(){
+            bool ready=ime==ImeState.Ready;
+            bool enabled=ready&&!installing;
+            bool traditional=false;
+            if(enabled){
+                try{traditional=Weasel.InputScript(Assets.Root)=='T';}
+                catch(IOException){enabled=false;}
+                catch(UnauthorizedAccessException){enabled=false;}
+            }
+            string current=traditional?"繁体":"简体",target=traditional?"简体":"繁体";
+            string action=enabled?"切换为"+target:"简繁暂不可用";
+            string label=enabled?current+"输入":"简繁输入";
+            Btn("Script").Visibility=ready&&Ui<Border>("Options").Visibility!=Visibility.Visible?Visibility.Visible:Visibility.Collapsed;
+            Ui<DockPanel>("ScriptRow").Visibility=ready?Visibility.Visible:Visibility.Collapsed;
+            Txt("ScriptCurrent").Text=label;
+            Txt("ScriptTarget").Text=enabled?target:"—";
+            Txt("ScriptLabel").Text=enabled?"当前输入"+current:"无法读取简繁设置";
+            Btn("ScriptSetting").Content=action;
+            Btn("Script").ToolTip=enabled?action+"输入，从下一个词起生效":action;
+            System.Windows.Automation.AutomationProperties.SetName(Btn("Script"),label+"，"+action);
+            Btn("Script").IsEnabled=Btn("ScriptSetting").IsEnabled=enabled;
+            if(scriptItem!=null){
+                scriptItem.Available=ready;
+                scriptItem.Enabled=enabled;
+                scriptItem.Text=enabled?label+"    "+action:action;
+            }
+        }
+        void ToggleScript(){
+            if(ime!=ImeState.Ready||installing)return;
+            try{
+                char mode=Weasel.InputScript(Assets.Root,true);
+                if(!win.IsActive)Notify("已切换为"+(mode=='T'?"繁体":"简体")+"输入","从下一个词起生效",false);
+            }catch(IOException){Notify("简繁设置未保存","请检查达达配置后重试",true);}
+             catch(UnauthorizedAccessException){Notify("简繁设置未保存","请检查 Rime 用户目录权限",true);}
+            finally{RenderScript();}
+        }
         async void ChangeSystemIcon(){
             if(installing)return;
             var current=KeyboardIcon.Applied();
@@ -90,6 +131,7 @@ namespace DaDa {
         }
         void RenderButtons(){
             foreach(var id in new[]{"Enable","Restore","Install","Refresh","Skip","Setup","SystemIcon"})Btn(id).IsEnabled=!installing;
+            RenderScript();
         }
         void RenderProfile(ImeState state){
             ime=state;
@@ -113,7 +155,11 @@ namespace DaDa {
                     break;
                 case ImeState.Legacy:
                     title="为达达添加万象拼音";action="添加万象拼音";
-                    detail="已检测到旧版达达。升级将存档旧配置并增加万象拼音词库。原有简繁方案和用户词库会保留。";
+                    detail="升级将存档旧配置，增加万象拼音词库、英文单词候选和全角标点直出。原有简繁方案和用户词库会保留。";
+                    break;
+                case ImeState.InputUpdate:
+                    title="更新达达输入规则";action="更新输入规则";
+                    detail="新增 70,640 个英文词和简繁输入开关。升级会存档旧配置，保留用户词库。更新后可在面板、托盘或 F4 菜单切换简繁。";
                     break;
                 case ImeState.Pending:
                     title="万象拼音还未生效";action="重新部署";
@@ -121,7 +167,7 @@ namespace DaDa {
                     break;
                 case ImeState.Ready:
                     title="输入法已就绪";action="重新部署";
-                    detail="按 Win + 空格切到「小狼毫」，按 F4 选择「达达DaDa · 万象拼音」。输入 nihao，出现「你好」后按 Ctrl + Y，再按空格输入 Hello。";
+                    detail="按 Win + 空格切到达达或小狼毫，按 F4 选「达达DaDa · 万象拼音」。输入 hello 按空格选英文，输入 nihao 再按句号即可打出「你好。」";
                     break;
                 default:
                     title="暂时无法检测输入法";action="重新检测";
@@ -186,9 +232,10 @@ namespace DaDa {
                 if(restore){
                     if(!Confirm("将达达添加的配置改名存档，恢复原来的空文件，随后重新部署。小狼毫和用户词库会保留。继续吗？"))return;
                     await Task.Run(()=>Weasel.Restore(root));
-                }else if(ime==ImeState.Legacy){
-                    if(!Confirm("将旧版达达配置存档，添加万象拼音并重新部署？\n\n"+root+"\n\n原有词库会保留。发现个人修改时将停止升级。"))return;
-                    Txt("RimeStatus").Text="正在存档配置并添加万象拼音词库…";
+                }else if(ime==ImeState.Legacy||ime==ImeState.InputUpdate){
+                    string change=ime==ImeState.Legacy?"添加万象拼音并更新输入规则":"更新英文候选、中文标点和简繁切换";
+                    if(!Confirm("将旧版达达配置存档，"+change+"并重新部署？\n\n"+root+"\n\n原有用户词库会保留。发现个人修改时将停止升级。"))return;
+                    Txt("RimeStatus").Text="正在存档配置并更新输入规则…";
                     await Task.Run(()=>Weasel.Upgrade(root));
                 }else if(!Weasel.Enabled(root)){
                     if(!fresh&&!Confirm("在以下 Rime 目录添加万象拼音词库、达达简繁方案、翻译组件和蓝白主题，并重新部署？\n\n"+root+"\n\n已有的方案列表和主题会保留。拼音补丁冲突时停止接入。"))return;

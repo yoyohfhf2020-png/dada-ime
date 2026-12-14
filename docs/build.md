@@ -10,7 +10,7 @@
 
 默认输出位于 `out\<时间>\DaDa-Windows-x64.exe`。运行时只需这个 EXE。编译器会嵌入原版小狼毫安装程序、万象拼音词库、界面、图标、短语表、配置模板、许可和简繁转换组件。构建不会安装小狼毫，也不会读取 Rime 用户目录或模型设置。发布时请在下载入口同时提供[第三方声明、源码及构建入口](../THIRD_PARTY.md)。
 
-构建脚本获取 [OpenCC 1.4.2 x64 便携版](https://github.com/BYVoid/OpenCC/releases/tag/ver.1.4.2)、[小狼毫 0.17.4](https://github.com/rime/weasel/releases/tag/0.17.4) 和[万象拼音 Lite v18.4.0](https://github.com/amzxyz/rime-wanxiang/releases/tag/v18.4.0)。远程与本地文件均先校验 SHA-256。万象词库只提取 `zi`、`jichu`、`cuoyin`、`duoyin`、`diming`、`mingren` 和 `yiren` 的无声调词条，合并后用 gzip 压缩。离线构建时传入三个文件。
+构建脚本获取 [OpenCC 1.4.2 x64 便携版](https://github.com/BYVoid/OpenCC/releases/tag/ver.1.4.2)、[小狼毫 0.17.4](https://github.com/rime/weasel/releases/tag/0.17.4) 和[万象拼音 Lite v18.4.0](https://github.com/amzxyz/rime-wanxiang/releases/tag/v18.4.0)。远程与本地文件均先校验 SHA-256。万象中文词库提取 `zi`、`jichu`、`cuoyin`、`duoyin`、`diming`、`mingren` 和 `yiren` 的无声调词条，合并后用 gzip 压缩。另从 `en.dict.yaml` 筛选 70,640 个小写英文拼写，结合 416 个拼音音节计算候选位置，构建时嵌入 Lua。离线构建时传入三个文件。
 
 ```powershell
 .\build.ps1 -OpenCCArchive .\OpenCC-1.4.2-windows-x64-portable.zip -WeaselInstaller .\weasel-0.17.4.0-installer.exe -WanxiangArchive .\rime-wanxiang-lite.zip -OutDir .\out\local
@@ -44,4 +44,4 @@ python.exe .\tests\integration.py .\out\checks\DaDa.Checks.exe
 python.exe .\tests\integration.py .\out\checks\DaDa.Checks.exe --rime
 ```
 
-测试数据和界面截图位于测试程序旁的 `check-<随机编号>` 目录。模拟响应只验证请求与候选处理流程，翻译质量需用实际模型评估。
+测试还会检查 2.1 和 2.2 配置升级、修改冲突与回退、面板和托盘的简繁按钮、三个方案的英文排序、32 个标点键以及 F4 简繁转换。测试数据和界面截图位于测试程序旁的 `check-<随机编号>` 目录。模拟响应只验证请求与候选处理流程，翻译质量需用实际模型评估。

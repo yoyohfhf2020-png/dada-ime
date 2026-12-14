@@ -67,9 +67,12 @@ namespace DaDa {
                 Assets.Create(blank,new byte[0]);
                 Weasel.InstallTo(prior,channel);
                 Require(File.ReadAllText(custom)=="custom"&&new FileInfo(blank).Length>0,"keep prior configuration");
+                Require(!File.ReadAllText(Path.Combine(prior,"luna_pinyin.custom.yaml")).Contains("\"menu/page_size\""),"keep personal page size");
+                Require(Weasel.InputScript(prior)=='D'&&Weasel.InputScript(prior,true)=='T',"per-user script preference");
                 Require(Weasel.Inspect(prior,true,true,false)==ImeState.Pending,"profile alone is not ready");
                 Weasel.Restore(prior);
                 Require(!Weasel.Enabled(prior)&&File.ReadAllText(custom)=="custom"&&new FileInfo(blank).Length==0,"restore");
+                Require(Weasel.InputScript(prior)=='T',"keep preference independent of restore");
                 Require(!File.Exists(Path.Combine(prior,"dada_wanxiang.dict.yaml")),"restore removes active dictionary");
                 var conflict=Path.Combine(prior,"luna_pinyin.custom.yaml");
                 Assets.Create(conflict,Assets.Utf8.GetBytes("user patch"));
@@ -82,6 +85,15 @@ namespace DaDa {
                 blocked=false;
                 try{Weasel.Restore(changed);}catch(IOException){blocked=true;}
                 Require(blocked&&Weasel.Enabled(changed)&&File.Exists(Path.Combine(changed,"DaDa.ico")),"keep user edits");
+                blocked=false;
+                try{Weasel.Upgrade(changed);}catch(IOException){blocked=true;}
+                Require(blocked&&Weasel.Enabled(changed)&&Directory.GetFiles(changed,"*.disabled-*").Length==0,"block upgrade of modified profile");
+                var personal=Path.Combine(qa,"personal");
+                var personalMode=Path.Combine(personal,"DaDa.script");
+                Assets.Create(personalMode,Assets.Utf8.GetBytes("unrelated"));
+                blocked=false;
+                try{Weasel.InstallTo(personal,channel);}catch(IOException){blocked=true;}
+                Require(blocked&&File.ReadAllText(personalMode)=="unrelated"&&!Weasel.Enabled(personal),"preserve unrelated mode file");
                 string old=Path.Combine(qa,"legacy");
                 string[] oldFiles={"DaDa.ico","DaDa.channel",@"lua\dada.lua","luna_pinyin.custom.yaml","luna_pinyin_simp.custom.yaml","default.custom.yaml","weasel.custom.yaml"};
                 var record=new System.Text.StringBuilder().AppendLine(Guid.NewGuid().ToString("N"));
@@ -99,6 +111,30 @@ namespace DaDa {
                 File.Move(collision,collision+".saved");
                 Weasel.Upgrade(old);
                 Require(Weasel.Channel(old)==channel&&File.Exists(collision)&&Directory.GetFiles(old,"DaDa.profile.disabled-*").Length==1,"upgrade 2.1 profile");
+                var previous=Path.Combine(qa,"previous");
+                record=new System.Text.StringBuilder().AppendLine(Guid.NewGuid().ToString("N"));
+                foreach(string name in oldFiles.Concat(new[]{"dada_wanxiang.dict.yaml","dada_wanxiang.schema.yaml"})){
+                    byte[] bytes=Assets.Utf8.GetBytes(name=="DaDa.channel"?channel:"managed 2.2.0");
+                    Assets.Create(Path.Combine(previous,name),bytes);
+                    record.AppendLine(name+"\t"+Assets.Hash(bytes)+"\tnew");
+                }
+                var userData=Path.Combine(previous,"dada_wanxiang.userdb","fixture");
+                Assets.Create(userData,Assets.Utf8.GetBytes("unchanged"));
+                Assets.Create(Path.Combine(previous,"DaDa.profile"),Assets.Utf8.GetBytes(record.ToString()));
+                Require(Weasel.Inspect(previous,true,true,false)==ImeState.InputUpdate,"detect prior Wanxiang input rules");
+                var collisionMode=Path.Combine(previous,"DaDa.script");
+                Assets.Create(collisionMode,Assets.Utf8.GetBytes("unrelated"));
+                blocked=false;
+                try{Weasel.Upgrade(previous);}catch(IOException){blocked=true;}
+                Require(blocked&&Weasel.Enabled(previous)&&File.ReadAllText(collisionMode)=="unrelated"&&
+                    File.ReadAllText(Path.Combine(previous,"dada_wanxiang.dict.yaml"))=="managed 2.2.0","rollback on upgrade conflict");
+                File.Move(collisionMode,collisionMode+".saved");
+                Weasel.Upgrade(previous);
+                Require(Weasel.Channel(previous)==channel&&Weasel.InputScript(previous)=='D'&&File.ReadAllText(userData)=="unchanged"&&
+                    Directory.GetFiles(previous,"DaDa.profile.disabled-*").Length==1&&Weasel.Inspect(previous,true,true,false)==ImeState.Pending,
+                    "upgrade 2.2 profile and wait for deployment");
+                Weasel.Restore(previous);
+                Require(!Weasel.Enabled(previous)&&File.ReadAllText(userData)=="unchanged","restore after input upgrade");
                 var app=new Application{ShutdownMode=ShutdownMode.OnExplicitShutdown};
                 SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(app.Dispatcher));
                 var p=new App();p.inspect=root=>ImeState.Missing;p.Load();
@@ -111,17 +147,40 @@ namespace DaDa {
                     p.Txt("InstallStatus").Text.Contains("离线安装")&&!Directory.Exists(Assets.Root),"first launch without writes");
                 p.RenderProfile(ImeState.Disabled);
                 Require((string)p.Btn("Install").Content=="打开语言设置"&&p.Btn("Refresh").IsVisible,"disabled keyboard recovery");
+                p.RenderProfile(ImeState.InputUpdate);
+                Shot(p.win,Path.Combine(qa,"upgrade.png"));
+                Require((string)p.Btn("Install").Content=="更新输入规则","input update instructions");
                 p.RenderProfile(ImeState.Ready);
                 Shot(p.win,Path.Combine(qa,"ready.png"));
                 Require(p.Txt("InstallStatus").Text.Contains("Win + 空格"),"ready instructions");
                 p.Btn("Skip").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 p.OpenPage();
                 Require(p.Ui<Grid>("Body").IsVisible&&!p.Ui<Grid>("Welcome").IsVisible,"translation-only session");
+                Require(!p.Btn("Script").IsVisible,"no input switch in translation-only session");
+                Weasel.InstallTo(Assets.Root,channel);
                 p.inspect=root=>ImeState.Ready;
                 p.firstOpen=true;p.OpenPage();
                 Require(p.Ui<Grid>("Body").IsVisible,"configured startup");
                 p.Ui<ComboBox>("Shortcut").ItemsSource=p.quick;
                 p.Ui<ComboBox>("Shortcut").SelectedIndex=0;
+                p.quiet=true;
+                using(var menu=p.TrayMenu()){
+                    Require(p.Btn("Script").IsVisible&&p.Btn("Script").IsEnabled&&p.scriptItem.Text.Contains("切换为繁体"),"initial script controls");
+                    p.Btn("Script").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Require(Weasel.InputScript(Assets.Root)=='T'&&p.Txt("ScriptCurrent").Text=="繁体输入"&&p.scriptItem.Text.Contains("切换为简体"),"panel switches to traditional");
+                    p.Options(true);
+                    Shot(p.win,Path.Combine(qa,"traditional.png"));
+                    Require(p.Btn("ScriptSetting").IsVisible&&!p.Btn("Script").IsVisible,"settings script control");
+                    p.Btn("ScriptSetting").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Require(Weasel.InputScript(Assets.Root)=='S'&&p.scriptItem.Text.Contains("切换为繁体"),"settings switches to simplified");
+                    p.scriptItem.PerformClick();
+                    Require(Weasel.InputScript(Assets.Root)=='T'&&(string)p.Btn("ScriptSetting").Content=="切换为简体","tray toggles input and refreshes settings");
+                    p.scriptItem.PerformClick();
+                    Require(Weasel.InputScript(Assets.Root)=='S',"tray switches back");
+                    p.scriptItem=null;
+                }
+                p.Options(false);
+                p.quiet=false;
                 p.Choose(0);p.input.Text="这件毛衣可以手洗吗？";
                 p.Manual();
                 var elapsed=Stopwatch.StartNew();
@@ -144,8 +203,9 @@ namespace DaDa {
                 Engine.Select(null);Engine.Load();
                 Require(Engine.Selected==null,"local model disabled");
                 Engine.Selected=new Model(port,"fixture");
-                Weasel.InstallTo(Assets.Root,channel);
                 Require(File.ReadLines(Path.Combine(Assets.Root,"dada_wanxiang.dict.yaml")).Count(l=>l.Contains("\t")&&!l.StartsWith("#"))==1735527,"Wanxiang Lite seven tables");
+                Require(File.ReadLines(Path.Combine(Assets.Root,@"lua\dada.lua")).Count(l=>System.Text.RegularExpressions.Regex.IsMatch(l,"^[a-z]+[13]$"))==70640,
+                    "Wanxiang exact English spellings");
                 Assets.Create(Path.Combine(Assets.Root,"dada-test-only"),new byte[0]);
                 new CandidateServer(channel,(a,b,c)=>Console.WriteLine(a)).Start();
                 Console.WriteLine("READY");

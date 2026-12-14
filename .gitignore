@@ -11,6 +11,7 @@
 *.user
 *.userdb/
 *.channel
+DaDa.script
 *.profile
 *.disabled-*
 *.before-*

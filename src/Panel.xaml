@@ -106,7 +106,16 @@
           <Border BorderBrush="#D8E1F2" BorderThickness="1" CornerRadius="5" Padding="6,2"><TextBlock Name="QuickKey" Text="Alt + /" Foreground="#32507F" FontSize="12" FontWeight="SemiBold"/></Border>
           <TextBlock Name="QuickHint" Text="复制后快速翻译" Margin="8,0" Foreground="#63728A" FontSize="12" VerticalAlignment="Center"/>
         </StackPanel>
-        <Button Name="Help" Padding="6,4" HorizontalAlignment="Right" FontSize="13" Content="接入与设置"/>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+          <Button Name="Script" Visibility="Collapsed" Background="#EEF4FF" Foreground="#174ED8" FontSize="13" Padding="10,5" Margin="0,0,10,0">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Name="ScriptCurrent" FontWeight="SemiBold" Text="简体输入"/>
+              <Path Margin="8,0" Data="M0,3 H14 L11,0 M14,9 H0 L3,12" Stroke="#426DE1" StrokeThickness="1.4" StrokeLineJoin="Round" VerticalAlignment="Center"/>
+              <TextBlock Name="ScriptTarget" Text="繁体"/>
+            </StackPanel>
+          </Button>
+          <Button Name="Help" Padding="6,4" FontSize="13" Content="接入与设置"/>
+        </StackPanel>
       </Grid>
       <Border Name="Options" Grid.Row="1" Margin="23,0,12,0" Visibility="Collapsed">
         <ScrollViewer VerticalScrollBarVisibility="Auto" Name="SettingsScroll">
@@ -119,6 +128,13 @@
                   <TextBlock VerticalAlignment="Center" FontSize="15" FontWeight="SemiBold" Text="Windows 输入法"/>
                 </DockPanel>
                 <TextBlock Name="RimeStatus" Margin="0,6,0,0" TextWrapping="Wrap" Foreground="#425878" LineHeight="20"/>
+                <DockPanel Name="ScriptRow" Margin="0,8,0,0" Visibility="Collapsed">
+                  <Button Name="ScriptSetting" DockPanel.Dock="Right" Foreground="#174ED8" Background="White" BorderBrush="#CCDDFC" Content="切换为繁体" Padding="12,5"/>
+                  <StackPanel VerticalAlignment="Center">
+                    <TextBlock Name="ScriptLabel" FontSize="14" FontWeight="SemiBold" Text="当前输入简体"/>
+                    <TextBlock Foreground="#63728A" FontSize="12" Margin="0,2,0,0" Text="从下一个词起生效，也可按 F4 切换"/>
+                  </StackPanel>
+                </DockPanel>
                 <Button Name="SystemIcon" Content="设置 Win + 空格图标" HorizontalAlignment="Left" Margin="-7,5,0,0" Padding="7,4" Foreground="#1851D8" Visibility="Collapsed"/>
               </StackPanel>
             </Border>
@@ -158,20 +174,20 @@
         </Grid.RowDefinitions>
         <StackPanel>
           <TextBlock Name="InstallTitle" FontSize="25" FontWeight="Bold" Text="安装 Windows 输入法"/>
-          <TextBlock Margin="0,7,0,0" Foreground="#445A7D" Text="在记事本、浏览器和聊天框里打拼音，按 Ctrl + Y 选英文。"/>
+          <TextBlock Margin="0,7,0,0" Foreground="#445A7D" Text="中文模式直接选英文，中文标点一键上屏。按 Ctrl + Y 翻译拼音候选。"/>
         </StackPanel>
         <Border Grid.Row="1" Background="#F1F5FF" CornerRadius="13" Padding="19,14,19,16" Margin="0,21,0,0">
           <StackPanel>
             <DockPanel>
-              <TextBlock DockPanel.Dock="Right" Text="候选示例" Foreground="#62759B" FontSize="12" VerticalAlignment="Center"/>
-              <TextBlock Text="nihao" FontSize="19" FontWeight="SemiBold"/>
+              <TextBlock DockPanel.Dock="Right" Text="中文模式 · 候选示例" Foreground="#62759B" FontSize="12" VerticalAlignment="Center"/>
+              <TextBlock Text="gmail" FontSize="19" FontWeight="SemiBold"/>
             </DockPanel>
             <StackPanel Orientation="Horizontal" Margin="0,11,0,0">
               <Border Background="#1752F3" CornerRadius="8" Padding="13,7">
-                <TextBlock Foreground="White" FontSize="17"><Run FontSize="13">1&#x2002;</Run><Run FontWeight="SemiBold">Hello</Run></TextBlock>
+                <TextBlock Foreground="White" FontSize="17"><Run FontSize="13">1&#x2002;</Run><Run FontWeight="SemiBold">gmail</Run></TextBlock>
               </Border>
-              <TextBlock VerticalAlignment="Center" Margin="21,0,0,0" FontSize="17"><Run Foreground="#62759B" FontSize="13">2&#x2002;</Run>你好</TextBlock>
-              <TextBlock VerticalAlignment="Center" Margin="24,0,0,0" FontSize="17"><Run Foreground="#62759B" FontSize="13">3&#x2002;</Run>你号</TextBlock>
+              <TextBlock VerticalAlignment="Center" Margin="21,0,0,0" FontSize="17"><Run Foreground="#62759B" FontSize="13">2&#x2002;</Run>购买了</TextBlock>
+              <TextBlock VerticalAlignment="Center" Margin="24,0,0,0" FontSize="17"><Run Foreground="#62759B" FontSize="13">3&#x2002;</Run>购买力</TextBlock>
             </StackPanel>
           </StackPanel>
         </Border>

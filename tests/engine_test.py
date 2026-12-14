@@ -43,16 +43,22 @@ destroy = bind('DestroySession',I,SID)
 select = bind('SelectSchema',I,SID,S)
 clear = bind('ClearComposition',None,SID)
 process = bind('ProcessKey',I,SID,I,I)
+get_option = bind('GetOption',I,SID,S)
+set_option = bind('SetOption',None,SID,S,I)
 commit = bind('GetCommit',I,SID,POINTER(Commit))
 free_commit = bind('FreeCommit',I,POINTER(Commit))
 context = bind('GetContext',I,SID,POINTER(Context))
 free = bind('FreeContext',I,POINTER(Context))
-def read():
+def snapshot():
     c = Context(sizeof(Context)-4)
     assert context(s,byref(c))
     items = [(c.menu.items[i].text.decode(), (c.menu.items[i].note or b'').decode()) for i in range(c.menu.count)]
     preedit = (c.comp.preedit or b'').decode()
     free(byref(c))
+    return preedit, items
+
+def read():
+    preedit, items = snapshot()
     print(preedit,items,flush=True)
     return items
 
@@ -76,6 +82,108 @@ def typein(keys):
 def ctrl_y():
     return process(s,ord('y'),4)
 
+def change_mode(value):
+    # Model the app updating its preference while the same engine session runs.
+    assert value in (b'D',b'S',b'T')
+    with (test/'DaDa.script').open('r+b') as handle:
+        assert handle.read() in (b'DaDa/1:D',b'DaDa/1:S',b'DaDa/1:T')
+        handle.seek(7)
+        handle.write(value)
+
+def check_script(scheme):
+    change_mode(b'S')
+    assert typein('wangluo ')=='网络'
+    change_mode(b'T')
+    assert typein('wangluo ')=='網絡' and typein('shurufa.')=='輸入法。'
+    assert typein('gmail!')=='gmail！'
+    for current,target,mode,output in [('繁体','简体',b'S','网络'),('简体','繁体',b'T','網絡')]:
+        assert process(s,0xffc1,0)  # F4
+        caption,rows=snapshot()
+        assert '达达' in caption and len(rows)==7 and rows[3]==(current,'→ '+target), rows
+        assert process(s,ord('4'),0) and get()=='' and snapshot()==('',[])
+        assert (test/'DaDa.script').read_bytes()==b'DaDa/1:'+mode
+        assert typein('wangluo ')==output
+    assert select(s,scheme) and typein('wangluo ')=='網絡'
+    assert process(s,ord('4'),5) and typein('wangluo ')=='网络'
+    assert (test/'DaDa.script').read_bytes()==b'DaDa/1:S'
+    # A menu click must not replace a candidate already being edited.
+    typein('wangluo')
+    change_mode(b'T')
+    assert process(s,32,0) and get()=='网络'
+    assert typein('wangluo ')=='網絡'
+    print('PASS one-click script switch, F4, persistence and in-progress input',flush=True)
+
+def check_mixed_input(traditional):
+    assert not get_option(s,b'ascii_mode') and not get_option(s,b'ascii_punct')
+    for word in ('gmail','hello','world','google','python','iphone','windows','github','wechat','chatgpt'):
+        assert typein(word)==''
+        _,rows=snapshot()
+        assert rows[0][0]==word and rows[0][1].strip()=='英文', (word,rows)
+        assert sum(text==word for text,_ in rows)==1
+        if word in ('gmail','hello'):
+            assert len(rows)>1 and rows[1][0]!=word
+            assert ctrl_y() and snapshot()[1]==rows
+        assert process(s,32,0) and get()==word
+    for keys,first in [('you','有'),('ni','你'),('women','我們' if traditional else '我们')]:
+        typein(keys)
+        _,rows=snapshot()
+        assert rows[0][0]==first and rows[2][0]==keys, (keys,rows)
+        assert process(s,ord('3'),0) and get()==keys
+    for keys in ('nihao','qzxqzx','helloxyz'):
+        typein(keys)
+        assert not any(note.strip()=='英文' for _,note in snapshot()[1])
+    typein('gmail')
+    assert process(s,0xff08,0) and all(text!='gmail' for text,_ in snapshot()[1])
+    assert process(s,ord('l'),0) and snapshot()[1][0][0]=='gmail'
+    assert process(s,ord('1'),0) and get()=='gmail'
+    typein('hello')
+    assert process(s,0xff1b,0) and get()=='' and snapshot()==('',[])
+    assert typein("xi'an ")=='西安'
+    print('PASS English matches, Chinese ranking, editing and pinyin delimiter',flush=True)
+
+def check_punctuation():
+    # Use the same shifted ASCII keysyms Weasel sends to librime.
+    plain = {',':'，','.':'。',';':'；','/':'／','\\':'、','[':'【',']':'】',
+             '-':'－','=':'＝',chr(96):'·',"'":'‘'}
+    shifted = {'!':'！','?':'？',':':'：','(':'（',')':'）','{':'｛','}':'｝',
+               '<':'《','>':'》','~':'～','|':'｜','@':'＠','#':'＃','$':'￥',
+               '%':'％','^':'……','&':'＆','*':'＊','_':'——','+':'＋','"':'“'}
+    assert len(plain)+len(shifted)==32
+    for mod,marks in [(0,plain),(1,shifted)]:
+        for key,mark in marks.items():
+            if mod: process(s,0xffe1,0)  # Shift_L down
+            assert process(s,ord(key),mod)
+            assert get()==mark and snapshot()==('',[]), (key,mark,snapshot())
+            process(s,ord(key),mod | (1<<30))
+            if mod: process(s,0xffe1,mod | (1<<30))
+            assert not get_option(s,b'ascii_mode'), key
+            assert get()=='' and snapshot()==('',[])
+    assert typein("'\"")=='’”'
+    for keys,want in [('nihao.','你好。'),('nihao,','你好，'),('hello!','hello！'),
+                      ('gmail?','gmail？'),('nihao/','你好／'),('nihao-','你好－'),
+                      ('nihao=','你好＝'),('nihao[','你好【'),('nihao1.','你好。'),
+                      ('"nihao"','“你好”'),("'nihao'",'‘你好’'),('3.14','3.14')]:
+        got=typein(keys)
+        assert got==want and snapshot()==('',[]), (keys,got,snapshot())
+    typein('nihao')
+    assert ctrl_y() and process(s,ord('!'),1) and get()=='Hello！'
+    typein('hao')
+    second=snapshot()[1][1][0]
+    assert process(s,0xff54,0) and process(s,ord('.'),0) and get()==second+'。'
+    for address in ('hello@example.com','linming@example.com','www.example.com','https://example.com'):
+        assert typein(address)==''
+        assert snapshot()[1]==[] and process(s,0xff0d,0) and get()==address
+    assert process(s,ord('.'),4) and get_option(s,b'ascii_punct')
+    assert typein('nihao.!?[]')=='你好.!?[]'
+    assert process(s,ord('.'),4) and not get_option(s,b'ascii_punct')
+    set_option(s,b'full_shape',1)
+    assert typein('.,[]/')=='。，【】／' and snapshot()==('',[])
+    set_option(s,b'full_shape',0)
+    set_option(s,b'ascii_mode',1)
+    assert typein('hello![]/.,')=='hello![]/.,' and snapshot()==('',[])
+    set_option(s,b'ascii_mode',0)
+    print('PASS 32 punctuation keys, selection, direct commit, quotes, decimals, addresses and modes',flush=True)
+
 t=Traits(sizeof(Traits)-4,str(base/'data').encode(),str(test).encode(),b'DaDa',b'DaDa',b'1',b'rime.dada',None,2,b'')
 setup(byref(t))
 init(byref(t))
@@ -86,11 +194,15 @@ try:
     for name in ['dada_wanxiang','luna_pinyin_simp','luna_pinyin']:
         yaml = (test / 'build' / (name + '.schema.yaml')).read_text(encoding='utf-8')
         assert '  icon: DaDa.ico' in yaml and '  ascii_icon: DaDa.ico' in yaml
+        assert '  input_version: 2' in yaml
     s=create()
     assert s
     for scheme in [b'dada_wanxiang', b'luna_pinyin_simp', b'luna_pinyin']:
         print(scheme,flush=True)
+        change_mode(b'D')
         assert select(s,scheme)
+        check_mixed_input(scheme==b'luna_pinyin')
+        check_punctuation()
         if scheme == b'dada_wanxiang':
             for keys, word in [('wanxiangpinyin','万象拼音'), ('kuajingdianshang','跨境电商'),
                                ('dayuyanmoxing','大语言模型')]:
@@ -136,6 +248,8 @@ try:
         assert read()[0][0]=='Hello'
         process(s,ord('2'),0)
         assert get()=='你好'
+        check_script(scheme)
+    change_mode(b'S')
     if len(sys.argv)>2:
         assert select(s,b'dada_wanxiang')
         typein('zhongguo')

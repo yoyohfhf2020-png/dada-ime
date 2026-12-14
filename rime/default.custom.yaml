@@ -1,4 +1,8 @@
 patch:
+  "switcher/caption": "〔达达DaDa〕"
+  "switcher/fold_options": false
+  "switcher/abbreviate_options": false
+  "menu/page_size": 7
   schema_list:
     - schema: dada_wanxiang
     - schema: luna_pinyin_simp

@@ -10,3 +10,9 @@ translator:
   dictionary: dada_wanxiang
   prism: dada_wanxiang
   user_dict: dada_wanxiang
+# 万象原始词表以简体为主。关掉简化开关后，另用 OpenCC 做词组级简转繁。
+dada_traditional:
+  option_name: dada_traditional
+  opencc_config: s2t.json
+__patch:
+  - "engine/filters/@before 1": simplifier@dada_traditional

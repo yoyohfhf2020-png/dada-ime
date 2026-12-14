@@ -35,9 +35,18 @@ $archive = Get-VerifiedDependency $OpenCCArchive 'https://github.com/BYVoid/Open
 $installer = Get-VerifiedDependency $WeaselInstaller 'https://github.com/rime/weasel/releases/download/0.17.4/weasel-0.17.4.0-installer.exe' 'cf509534a8f5f8af9c98ed7cbb8f135439f145a8cbe7e50ede42bb5b5ab45c29'
 $wanxiang = Get-VerifiedDependency $WanxiangArchive 'https://github.com/amzxyz/rime-wanxiang/releases/download/v18.4.0/rime-wanxiang-lite.zip' '68c847cdf964721f25d5a541b9d077422e7e509c23136be146d50b9a65f2993b'
 
-# Only the seven untoned Mandarin tables. Never ship another schema's Lua or user settings.
+# Use only dictionary data. Never ship another schema's Lua or user settings.
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $dict = Join-Path $staging 'dada_wanxiang.dict.yaml.gz'
+$lua = Join-Path $staging 'dada.lua'
+function Read-WanxiangTable([string]$Name) {
+    $reader = [IO.StreamReader]::new($zip.GetEntry("dicts/$Name.dict.yaml").Open(),[Text.Encoding]::UTF8)
+    try {
+        do { $line = $reader.ReadLine() } while ($null -ne $line -and $line -ne '...')
+        if ($null -eq $line) { throw "无效的万象词表 $Name" }
+        return $reader.ReadToEnd()
+    } finally { $reader.Dispose() }
+}
 $zip = [IO.Compression.ZipFile]::OpenRead($wanxiang)
 try {
     $gzip = [IO.Compression.GZipStream]::new([IO.File]::Open($dict,[IO.FileMode]::CreateNew),[IO.Compression.CompressionLevel]::Optimal)
@@ -54,26 +63,42 @@ try {
         $writer.WriteLine('use_preset_vocabulary: false')
         $writer.WriteLine('...')
         foreach ($table in 'zi','jichu','cuoyin','duoyin','diming','mingren','yiren') {
-            $reader = [IO.StreamReader]::new($zip.GetEntry("dicts/$table.lite.dict.yaml").Open(),[Text.Encoding]::UTF8)
-            try {
-                do { $line = $reader.ReadLine() } while ($null -ne $line -and $line -ne '...')
-                if ($null -eq $line) { throw "无效的万象词表 $table" }
-                $writer.WriteLine("# $table.lite")
-                $writer.WriteLine($reader.ReadToEnd())
-            } finally { $reader.Dispose() }
+            $writer.WriteLine("# $table.lite")
+            $writer.WriteLine((Read-WanxiangTable "$table.lite"))
         }
     } finally { $writer.Dispose() }
+    # Rank exact English matches offline. A complete pinyin spelling or a short
+    # abbreviation should leave the first Chinese choices in place.
+    $syllables = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    foreach ($row in (Read-WanxiangTable 'zi.lite').Split([char]10)) {
+        if ($row -cmatch '^[^#\t]+\t([a-z]+)(?:\t|\r?$)') { [void]$syllables.Add($Matches[1]) }
+    }
+    $pinyin = [regex]::new('\A(?:' + ($syllables -join '|') + ')+\z')
+    $words = [Collections.Generic.SortedSet[string]]::new([StringComparer]::Ordinal)
+    foreach ($row in (Read-WanxiangTable 'en').Split([char]10)) {
+        if ($row -cmatch '^([A-Za-z]{2,})\t([A-Za-z]+)(?:\t|\r?$)' -and $Matches[1] -ieq $Matches[2]) {
+            [void]$words.Add($Matches[1].ToLowerInvariant())
+        }
+    }
+    if ($words.Count -ne 70640 -or $syllables.Count -ne 416) { throw '万象英文词表或拼音音节表校验失败。' }
+    $lexicon = [Text.StringBuilder]::new()
+    foreach ($word in $words) {
+        $rank = if ($word.Length -le 3 -or $pinyin.IsMatch($word)) { '3' } else { '1' }
+        [void]$lexicon.Append($word).Append($rank).Append([char]10)
+    }
+    $template = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'rime\dada.lua'))
+    [IO.File]::WriteAllText($lua,$template.Replace('-- DADA_ENGLISH',$lexicon.ToString()),[Text.UTF8Encoding]::new($false))
 } finally { $zip.Dispose() }
 $options = @(
     '/nologo','/platform:x64','/optimize+','/codepage:65001','/utf8output',"/out:$out",
     "/win32icon:$assets\DA.ico","/resource:$assets\DA.png,DA.png","/resource:$assets\DA.ico,DA.ico",
     "/resource:$assets\phrases.tsv,phrases.tsv","/resource:$source\Panel.xaml,Panel.xaml",
-    "/resource:$installer,weasel-installer.exe","/resource:$dict,dada_wanxiang.dict.yaml.gz",
+    "/resource:$installer,weasel-installer.exe","/resource:$dict,dada_wanxiang.dict.yaml.gz","/resource:$lua,dada.lua",
     "/r:$fx\WPF\PresentationCore.dll","/r:$fx\WPF\PresentationFramework.dll","/r:$fx\WPF\WindowsBase.dll",
     '/r:System.dll','/r:System.Core.dll','/r:System.Windows.Forms.dll','/r:System.Drawing.dll',
     '/r:System.Xaml.dll','/r:System.Web.Extensions.dll'
 )
-foreach ($name in 'dada.lua','dada_wanxiang.schema.yaml','default.custom.yaml','luna_pinyin.custom.yaml','luna_pinyin_simp.custom.yaml','weasel.custom.yaml') {
+foreach ($name in 'dada_wanxiang.schema.yaml','default.custom.yaml','luna_pinyin.custom.yaml','luna_pinyin_simp.custom.yaml','weasel.custom.yaml') {
     $options += "/resource:$PSScriptRoot\rime\$name,$name"
 }
 foreach ($name in 'LICENSE','THIRD_PARTY.md','licenses\OpenCC.txt','licenses\darts-clone-0.32h.txt',

@@ -14,6 +14,8 @@ git clone --branch 0.17.4 --recurse-submodules https://github.com/rime/weasel.gi
 
 [万象拼音 Lite v18.4.0](https://github.com/amzxyz/rime-wanxiang/releases/tag/v18.4.0) 的[万象词库](https://github.com/amzxyz/rime-wanxiang-data)由 amzxyz 和贡献者提供，采用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)（[许可全文](licenses/Wanxiang-CC-BY-4.0.txt)）。达达从官方 Lite 包提取字表、基础、错音、多音、地名、名人和艺人七张无声调词表，将数据合并并更换词表头，保留词条、拼音和权重，压缩后随程序分发。达达不包含万象完整方案、脚本或语法模型。
 
+英文候选使用同一 Lite 包的 `dicts/en.dict.yaml`。达达保留至少两个英文字母且拼写与编码一致的词，转为小写、去重，再用万象字表的音节判断候选位置。生成的 70,640 个拼写随达达 Lua 组件分发，沿用上述署名及许可。
+
 [OpenCC 1.4.2](https://github.com/BYVoid/OpenCC/releases/tag/ver.1.4.2) 由 BYVoid 和 OpenCC 贡献者开发，采用 [Apache License 2.0](licenses/OpenCC.txt)。达达在构建时校验官方 Windows x64 便携版的 SHA-256，原样嵌入 opencc.exe、s2t 和 t2s 两份配置以及对应的公开转换数据。程序通过标准输入输出调用它。具体文件见 [build.ps1](build.ps1)。
 
 随包提供的上游依赖声明包括 [Darts-clone](licenses/darts-clone-0.32h.txt)、[MARISA](licenses/marisa-0.3.1.txt)、[RapidJSON](licenses/RapidJSON.txt) 和 [TCLAP](licenses/TCLAP.txt)。用户可在「接入与设置」底部打开「开源许可」。未对上述组件重新授权。

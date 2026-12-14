@@ -1,8 +1,15 @@
-# 达达DaDa · 手动请求翻译，保留原方案、词库和排序。
+# 达达DaDa · 本地英文候选和中文标点，翻译仍需手动请求。
 patch:
   "schema/name": "达达DaDa · 繁體"
   "schema/icon": "DaDa.ico"
   "schema/ascii_icon": "DaDa.ico"
   "dada/channel": "DaDa_CHANNEL"
+  "dada/input_version": 2
+  # DADA_CANDIDATE_PAGE
+  "switches/@2/reset": 0
+  "switches/@2/states": [繁体, 简体]
+  "switches/@3/reset": 0
+  "key_binder/bindings/+":
+    - { when: always, accept: Control+period, toggle: ascii_punct }
   "engine/processors/@before 0": lua_processor@*dada*key
   "engine/filters/+": [lua_filter@*dada*translate]

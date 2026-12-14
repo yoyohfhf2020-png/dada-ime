@@ -9,12 +9,13 @@ using System.Text.RegularExpressions;
 using Microsoft.Win32;
 
 namespace DaDa {
-    internal enum ImeState { Missing, Incomplete, Disabled, Available, Pending, Legacy, Ready, Unknown }
+    internal enum ImeState { Missing, Incomplete, Disabled, Available, Pending, Legacy, InputUpdate, Ready, Unknown }
 
     internal static class Weasel {
         const string Installer="weasel-0.17.4.0-installer.exe";
         const string Digest="cf509534a8f5f8af9c98ed7cbb8f135439f145a8cbe7e50ede42bb5b5ab45c29";
         const string Profile="DaDa.profile";
+        const string Script="DaDa.script",ScriptPrefix="DaDa/1:";
         const string Dictionary="dada_wanxiang.dict.yaml",Schema="dada_wanxiang.schema.yaml";
         static readonly string[] Patches={"luna_pinyin.custom.yaml","luna_pinyin_simp.custom.yaml","default.custom.yaml","weasel.custom.yaml"};
         static string Reg(RegistryHive hive,string name){
@@ -67,6 +68,10 @@ namespace DaDa {
         // A profile is written before /deploy. Verify an active compiled schema for this channel.
         static ImeState Deployed(string root){
             string build=Path.Combine(root,"build"),list=Path.Combine(build,"default.yaml");
+            string patch=Path.Combine(root,"luna_pinyin.custom.yaml");
+            if(File.Exists(Path.Combine(root,Schema))&&File.Exists(patch)&&
+               (!File.ReadAllText(patch).Contains("\"dada/input_version\": 2")||
+                !File.Exists(Path.Combine(root,Script))))return ImeState.InputUpdate;
             if(!File.Exists(list)||!File.Exists(Path.Combine(root,"DaDa.channel"))||
                !File.Exists(Path.Combine(root,@"lua\dada.lua")))return ImeState.Pending;
             string channel=Channel(root);
@@ -83,7 +88,8 @@ namespace DaDa {
                 if(!yaml.Contains("lua_processor@*dada*key")||!yaml.Contains("lua_filter@*dada*translate")||
                    !Regex.IsMatch(yaml,"(?m)^  channel: \"?"+channel+"\"?\\r?$"))continue;
                 if(entry.Groups[1].Value!="dada_wanxiang"){legacy=true;continue;}
-                if(yaml.Contains("dictionary: dada_wanxiang")&&
+                if(yaml.Contains("dictionary: dada_wanxiang")&&yaml.Contains("simplifier@dada_traditional")&&
+                   Regex.IsMatch(yaml,@"(?m)^  input_version: 2\r?$")&&
                    File.Exists(Path.Combine(build,"dada_wanxiang.table.bin"))&&
                    File.Exists(Path.Combine(build,"dada_wanxiang.prism.bin")))return ImeState.Ready;
             }
@@ -143,6 +149,27 @@ namespace DaDa {
         }
         internal static bool Enabled(string root){return File.Exists(Path.Combine(root,Profile));}
         internal static string Channel(string root){return File.ReadAllText(Path.Combine(root,"DaDa.channel")).Trim();}
+        // A mutable user preference, deliberately independent of the immutable profile manifest.
+        // D follows the original schema default. S and T override it for all DaDa schemes.
+        internal static char InputScript(string root,bool toggle=false){
+            string path=Path.Combine(root,Script);
+            if((File.GetAttributes(path)&FileAttributes.ReparsePoint)!=0)throw new IOException(Conflict(Script));
+            using(var file=File.Open(path,FileMode.Open,toggle?FileAccess.ReadWrite:FileAccess.Read,FileShare.ReadWrite)){
+                byte[] data=new byte[ScriptPrefix.Length+1];
+                if(file.Length!=data.Length||file.Read(data,0,data.Length)!=data.Length||
+                   Encoding.ASCII.GetString(data,0,ScriptPrefix.Length)!=ScriptPrefix)throw new IOException(Conflict(Script));
+                char mode=(char)data[ScriptPrefix.Length];
+                if(mode!='D'&&mode!='S'&&mode!='T')throw new IOException(Conflict(Script));
+                if(toggle){
+                    if(!Enabled(root))throw new IOException("请先接入达达。");
+                    mode=mode=='T'?'S':'T';
+                    file.Position=ScriptPrefix.Length;
+                    file.WriteByte((byte)mode);
+                    file.Flush(true);
+                }
+                return mode;
+            }
+        }
         static string Conflict(string name){return name+" 已有自定义内容，已停止操作。请保留原配置并参照仓库说明。";}
         static void ValidateFolder(string root){
             if(!Path.IsPathRooted(root))throw new ArgumentException();
@@ -156,6 +183,10 @@ namespace DaDa {
             string profile=Path.Combine(root,Profile);
             if(File.Exists(profile)||Directory.Exists(profile))throw new IOException(Conflict(Profile));
             var entries=Content(channel);
+            string script=Path.Combine(root,Script);
+            if(Directory.Exists(script))throw new IOException(Conflict(Script));
+            bool hasScript=File.Exists(script);
+            if(hasScript)InputScript(root);
             var empty=new HashSet<string>();
             foreach(string name in entries.Keys.ToList()){
                 string path=Path.Combine(root,name);
@@ -167,10 +198,21 @@ namespace DaDa {
             }
             var moved=new List<string>();
             var made=new List<string>();
+            // Only expand the F4 menu when we own default.custom.yaml. A personal
+            // default keeps its own paging rules, including the candidate count.
+            if(entries.ContainsKey("default.custom.yaml")){
+                const string patch="luna_pinyin.custom.yaml";
+                entries[patch]=Assets.Utf8.GetBytes(Assets.Utf8.GetString(entries[patch])
+                    .Replace("# DADA_CANDIDATE_PAGE","\"menu/page_size\": 5"));
+            }
             string id=Guid.NewGuid().ToString("N");
             string suffix=".before-"+id;
             var record=new StringBuilder().AppendLine(id);
             try{
+                if(!hasScript){
+                    CreateEntry(script,Assets.Utf8.GetBytes(ScriptPrefix+"D"),id);
+                    made.Add(script);
+                }
                 foreach(var e in entries){
                     string path=Path.Combine(root,e.Key);
                     if(empty.Contains(e.Key)){
@@ -196,17 +238,13 @@ namespace DaDa {
             File.Move(temp,path);
         }
         internal static void Upgrade(string root){
-            foreach(var name in new[]{Schema,Dictionary}){
-                string path=Path.Combine(root,name);
-                if(File.Exists(path)||Directory.Exists(path))throw new IOException(Conflict(name));
-            }
             string channel=Channel(root);
-            var rollback=Archive(root);
+            var rollback=Archive(root,true);
             try{InstallTo(root,channel);}
             catch{rollback();throw;}
         }
         internal static void Restore(string root){Archive(root);}
-        static Action Archive(string root){
+        static Action Archive(string root,bool upgrading=false){
             ValidateFolder(root);
             string profile=Path.Combine(root,Profile);
             string[] lines=File.ReadAllLines(profile);
@@ -229,7 +267,13 @@ namespace DaDa {
                 paths.Add(path);
             }
             // 2.1.0 recorded neither Wanxiang file. Never archive an unrelated dictionary.
-            if(entries.ContainsKey(Dictionary)&&entries.ContainsKey(Schema)){entries.Remove(Dictionary);entries.Remove(Schema);}
+            if(entries.ContainsKey(Dictionary)&&entries.ContainsKey(Schema)){
+                foreach(var name in new[]{Schema,Dictionary}){
+                    string path=Path.Combine(root,name);
+                    if(upgrading&&(File.Exists(path)||Directory.Exists(path)))throw new IOException(Conflict(name));
+                    entries.Remove(name);
+                }
+            }
             if(entries.Keys.Any(k=>k!="default.custom.yaml"&&k!="weasel.custom.yaml"))throw new IOException(Conflict(Profile));
             var archived=new List<string>();
             var restored=new List<string>();
