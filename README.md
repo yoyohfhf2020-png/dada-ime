@@ -2,22 +2,22 @@
 <h1 align="center">达达DaDa</h1>
 <p align="center">基于小狼毫（Rime / Weasel）的 Windows AI 输入法</p>
 <p align="center">
-  <a href="https://github.com/yoyohfhf2020-png/dada-ime/releases/latest/download/DaDa-Windows-x64.exe"><strong>⬇ 下载达达DaDa 2.3.0 · Windows x64 离线安装包</strong></a>
+  <a href="https://github.com/yoyohfhf2020-png/dada-ime/releases/latest/download/DaDa-Windows-x64.exe"><strong>⬇ 下载达达DaDa 2.4.1 · Windows x64 离线安装包</strong></a>
   &nbsp; · &nbsp; <a href="https://github.com/yoyohfhf2020-png/dada-ime/releases/latest">版本说明</a>
   &nbsp; · &nbsp; <a href="https://github.com/yoyohfhf2020-png/dada-ime/releases/latest/download/SHA256SUMS.txt">SHA-256 校验值</a>
 </p>
 
 **一个 EXE 就能安装 Windows 输入法。** 内置[小狼毫 0.17.4](https://github.com/rime/weasel/tree/0.17.4)（[源码与构建说明](THIRD_PARTY.md)）和 [amzxyz 等贡献者的万象拼音 Lite v18.4.0 词库](https://github.com/amzxyz/rime-wanxiang/releases/tag/v18.4.0)（七张中文词表和英文词表，[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）。安装、打字、离线查词和简繁转换无需联网。
 
-## 2.4.1 本地预览
+## 2.4.1 新功能 · 翻译 API
 
-修复 2.4.0 在部分 Windows 环境中初始化 HTTPS 失败，导致「获取模型」和「测试连接」无法连接服务商的问题。升级时先退出旧版达达，再运行新版。可以沿用已保存的 API 设置和输入法方案。
+**从 2.3.0 或 2.4.0 升级**，右键托盘的蓝白 DA 图标选择「退出」，再运行新版 EXE。已有输入法方案和已保存的 API 配置可以继续使用，无需重新部署小狼毫。2.4.1 修复了部分 Windows 环境中「获取模型」和「测试连接」因 HTTPS 初始化失败而无法连接的问题。
 
-**可以用自己的 API 翻译长句。** 右键任务栏的蓝白 **DA** 图标，选择 **配置翻译 API**。优先提供 [DeepSeek](https://api-docs.deepseek.com/zh-cn/) 和 [通义千问](https://help.aliyun.com/zh/model-studio/get-api-key)，另有智谱 GLM、豆包、硅基流动、OpenAI、Google Gemini、OpenRouter 和自定义 OpenAI 兼容服务。
+**用自己的 API 翻译长句或拼音候选。** 右键托盘的 **DA** 图标，选择 **配置翻译 API**。支持 [DeepSeek](https://api-docs.deepseek.com/zh-cn/)、[通义千问](https://help.aliyun.com/zh/model-studio/get-api-key)、智谱 GLM、豆包、硅基流动、OpenAI、Google Gemini、OpenRouter 和自定义 OpenAI 兼容服务。
 
 1. 选择服务商，在密钥框粘贴该服务的 API Key。使用预设模型，或点「获取模型」选择可用的文字模型。支持自然准确、商务简洁和日常口语三种风格。
 2. 点 **测试连接**，成功后点 **保存并启用**。先用「下周三可以安排发货吗？」试试。测试和翻译可能产生费用。
-3. 面板和勾选的功能会先查离线词典，未命中时才提交待译文字。**Ctrl + Y 候选**默认勾选，**剪贴板快捷翻译**和**失败时用本机 AI** 需要单独勾选。
+3. 面板和勾选的功能会先查离线词典，未命中时才提交待译文字。默认勾选 **Ctrl + Y 候选**。剪贴板快捷翻译和 API 失败时改用本机 AI 需要单独开启。
 
 API 默认关闭。各服务商的密钥和配置由当前 Windows 账户加密保存。普通打字、选英文、输入标点和简繁转换均可离线使用。详见[模型配置、数据范围与常见问题](docs/guide.md#翻译-api)。
 
