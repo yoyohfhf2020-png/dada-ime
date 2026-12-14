@@ -53,12 +53,13 @@ def run(executable, with_rime):
                     engine = Path(__file__).with_name("engine_test.py").resolve()
                     env = dict(os.environ, PYTHONUTF8="1")
                     subprocess.run([sys.executable, str(engine), str(folder / "Rime"), "candidate"],
-                                   cwd=folder, check=True, env=env, timeout=100)
+                                   cwd=folder, check=True, env=env, timeout=300)
                     expected.append("中国")
                 assert Fixture.requests == expected, Fixture.requests
             finally:
                 proc.stdin.close()
-                proc.wait(timeout=10)
+                proc.wait(timeout=30)
+                print(proc.stdout.read().decode("utf-8", errors="replace").rstrip())
                 server.shutdown()
             assert proc.returncode == 0, proc.returncode
     print("PASS integration")

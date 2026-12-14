@@ -83,11 +83,19 @@ try:
     if not (test/'build/default.yaml').exists():
         if maint(1): join()
         print('weasel',deploy(b'weasel.yaml',b'config_version'),flush=True)
+    for name in ['dada_wanxiang','luna_pinyin_simp','luna_pinyin']:
+        yaml = (test / 'build' / (name + '.schema.yaml')).read_text(encoding='utf-8')
+        assert '  icon: DaDa.ico' in yaml and '  ascii_icon: DaDa.ico' in yaml
     s=create()
     assert s
-    for scheme in [b'luna_pinyin_simp', b'luna_pinyin']:
+    for scheme in [b'dada_wanxiang', b'luna_pinyin_simp', b'luna_pinyin']:
         print(scheme,flush=True)
         assert select(s,scheme)
+        if scheme == b'dada_wanxiang':
+            for keys, word in [('wanxiangpinyin','万象拼音'), ('kuajingdianshang','跨境电商'),
+                               ('dayuyanmoxing','大语言模型')]:
+                typein(keys)
+                assert word in [row[0] for row in read()]
         typein('nihao')
         assert read()[0][0]=='你好'
         assert ctrl_y()
@@ -114,7 +122,7 @@ try:
             assert ctrl_y() and read()[0][0]=='Cashmere'
         typein('wangluo')
         rows=read()
-        assert rows[0][0] == ('网络' if scheme.endswith(b'simp') else '網絡')
+        assert rows[0][0] == ('網絡' if scheme==b'luna_pinyin' else '网络')
         typein('hello')
         process(s,0xff0d,0)
         assert get()=='hello'
@@ -129,7 +137,7 @@ try:
         process(s,ord('2'),0)
         assert get()=='你好'
     if len(sys.argv)>2:
-        assert select(s,b'luna_pinyin_simp')
+        assert select(s,b'dada_wanxiang')
         typein('zhongguo')
         assert read()[0][0]=='中国'
         assert ctrl_y()

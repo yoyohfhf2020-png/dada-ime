@@ -13,6 +13,41 @@ using System.Threading.Tasks;
 
 namespace DaDa {
     internal static class Native {
+        // msctf.h: the first three methods of ITfInputProcessorProfileMgr, in vtable order.
+        [ComImport,Guid("71C6E74C-0F28-11D8-A82A-00065B84435C"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        interface ProfileManager {
+            [PreserveSig] int ActivateProfile(uint type,ushort language,ref Guid service,ref Guid profile,IntPtr layout,uint flags);
+            [PreserveSig] int DeactivateProfile(uint type,ushort language,ref Guid service,ref Guid profile,IntPtr layout,uint flags);
+            [PreserveSig] int GetProfile(uint type,ushort language,ref Guid service,ref Guid profile,IntPtr layout,out InputProfile info);
+        }
+        [StructLayout(LayoutKind.Sequential)]
+        struct InputProfile {
+            public uint type;
+            public ushort language;
+            public Guid service,profile,category;
+            public IntPtr substitute;
+            public uint capabilities;
+            public IntPtr layout;
+            public uint flags;
+        }
+        internal static bool? WeaselEnabled(){
+            // Weasel registers the same profile under five Chinese language IDs.
+            var service=new Guid("A3F4CDED-B1E9-41EE-9CA6-7B4D0DE6CB0A");
+            var profile=new Guid("3D02CAB6-2B8E-4781-BA20-1C9267529467");
+            const uint InputProcessor=1, Enabled=2;
+            try{
+                var cls=Type.GetTypeFromCLSID(new Guid("33C53A50-F456-4884-B049-85FD643ECFED"));
+                var manager=(ProfileManager)Activator.CreateInstance(cls);
+                foreach(var lang in new ushort[]{0x0804,0x0404,0x0c04,0x1004,0x1404}){
+                    InputProfile info;
+                    if(manager.GetProfile(InputProcessor,lang,ref service,ref profile,IntPtr.Zero,out info)==0
+                        && (info.flags&Enabled)!=0)return true;
+                }
+                return false;
+            }catch(COMException){return null;}
+             catch(InvalidCastException){return null;}
+        }
+
         [DllImport("user32.dll",SetLastError=true)] internal static extern bool RegisterHotKey(IntPtr h,int id,uint mod,uint key);
         [DllImport("user32.dll")] internal static extern bool UnregisterHotKey(IntPtr h,int id);
         [DllImport("user32.dll")] internal static extern uint GetClipboardSequenceNumber();

@@ -1,0 +1,12 @@
+# 继承达达简体的按键、英文候选、图标和拼音规则，词库和学习记录独立。
+__include: luna_pinyin_simp.schema:/
+schema:
+  schema_id: dada_wanxiang
+  name: 达达DaDa · 万象拼音
+  version: "18.4.0"
+  icon: DaDa.ico
+  ascii_icon: DaDa.ico
+translator:
+  dictionary: dada_wanxiang
+  prism: dada_wanxiang
+  user_dict: dada_wanxiang

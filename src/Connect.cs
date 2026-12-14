@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
-using System.Net;
 using System.Reflection;
 using System.Threading.Tasks;
 using System.Windows;
@@ -13,10 +13,25 @@ namespace DaDa {
     sealed partial class App {
         readonly HashSet<string> connected=new HashSet<string>();
         bool installing;
+        ImeState ime;
+        Func<string,ImeState> inspect=Weasel.Inspect;
         void BindSetup(){
-            Btn("Setup").Click+=(o,e)=>Options(true);
+            Btn("Setup").Click+=(o,e)=>{
+                if(installing)return;
+                ProfileStatus();
+                if(ime==ImeState.Ready)Options(true);else Welcome();
+            };
+            Btn("Install").Click+=(o,e)=>{
+                if(ime==ImeState.Ready){
+                    Options(false);
+                    if(input.Text.Length==0)Txt("Hint").Text="Win + 空格切到小狼毫，再输入 nihao，按 Ctrl + Y";
+                }else ChangeProfile(false);
+            };
+            Btn("Refresh").Click+=(o,e)=>{ProfileStatus();ConnectPipe();};
+            Btn("Skip").Click+=(o,e)=>Options(false);
             Btn("Enable").Click+=(o,e)=>ChangeProfile(false);
             Btn("Restore").Click+=(o,e)=>ChangeProfile(true);
+            Btn("SystemIcon").Click+=(o,e)=>ChangeSystemIcon();
             Btn("Scan").Click+=(o,e)=>ScanModels(false);
             Btn("Pull").Click+=(o,e)=>ScanModels(true);
             Btn("Ollama").Click+=(o,e)=>{
@@ -27,7 +42,7 @@ namespace DaDa {
             Btn("Off").Click+=(o,e)=>SaveModel(true);
             Btn("Licenses").Click+=(o,e)=>{
                 try{
-                    string folder=Path.Combine(Assets.Folder,"licenses-2.1.0");
+                    string folder=Path.Combine(Assets.Folder,"licenses-2.2.0");
                     foreach(var name in Assembly.GetExecutingAssembly().GetManifestResourceNames().Where(n=>n.StartsWith("license.",StringComparison.Ordinal))){
                         string path=Path.Combine(folder,Path.GetFileName(name.Substring(8)));
                         if(!File.Exists(path))Assets.Create(path,Assets.Data(name));
@@ -47,14 +62,86 @@ namespace DaDa {
             }
             ModelStatus();
         }
+        void Welcome(){
+            Ui<Grid>("Body").Visibility=Ui<Border>("Options").Visibility=Ui<Grid>("Footer").Visibility=Visibility.Collapsed;
+            Btn("Setup").Visibility=Btn("Server").Visibility=Visibility.Collapsed;
+            Ui<Grid>("Welcome").Visibility=Visibility.Visible;
+            Btn("Install").Focus();
+        }
         void ProfileStatus(){
-            bool enabled=Weasel.Enabled(Assets.Root);
-            Btn("Enable").Content=enabled?"重新部署":"接入小狼毫";
-            Btn("Setup").Content=enabled?"小狼毫设置":"接入小狼毫";
-            Btn("Restore").Visibility=enabled?Visibility.Visible:Visibility.Collapsed;
-            Btn("Enable").IsEnabled=Btn("Restore").IsEnabled=!installing;
-            Txt("RimeStatus").Text=enabled?"用 Win + 空格切至小狼毫，选达达方案。输入 nihao，按 Ctrl + Y 查看 Hello，空格确认。":
-                "需要小狼毫和朙月拼音方案。接入后，输入拼音时按 Ctrl + Y 查看英文候选。";
+            RenderProfile(inspect(Assets.Root));
+        }
+        async void ChangeSystemIcon(){
+            if(installing)return;
+            var current=KeyboardIcon.Applied();
+            if(!current.HasValue)return;
+            bool apply=!current.Value;
+            installing=true;
+            try{
+                string action=apply?"换成蓝白 DA":"恢复为小狼毫原图标";
+                if(!Confirm("将 Win + 空格列表中「小狼毫」的图标"+action+"？\n\n此设置影响本机所有账户的简体中文小狼毫，需要管理员权限。名称和其他输入法保持不变。"))return;
+                ProfileStatus();
+                bool ok=await Task.Run(()=>KeyboardIcon.Request(apply));
+                ProfileStatus();
+                Txt("RimeStatus").Text=ok?"图标设置已保存。若 Windows 仍显示旧图标，请注销后再登录。":"系统图标没有更改，请确认小狼毫使用原版图标且已允许管理员操作。";
+            }catch(Win32Exception){Txt("RimeStatus").Text="未获授权，系统图标没有更改。";}
+             catch{Txt("RimeStatus").Text="请重新打开设置，检查系统图标的状态。";}
+            finally{installing=false;RenderButtons();}
+        }
+        void RenderButtons(){
+            foreach(var id in new[]{"Enable","Restore","Install","Refresh","Skip","Setup","SystemIcon"})Btn(id).IsEnabled=!installing;
+        }
+        void RenderProfile(ImeState state){
+            ime=state;
+            string title,action,detail;
+            switch(state){
+                case ImeState.Missing:
+                    title="安装 Windows 输入法";action="安装输入法";
+                    detail="已内置小狼毫和万象拼音词库，可以离线安装。确认后将添加简体中文键盘并启用达达方案。需要管理员授权，现有输入法会保留。";
+                    break;
+                case ImeState.Incomplete:
+                    title="小狼毫安装不完整";action="打开官方下载页";
+                    detail="检测到小狼毫安装记录，但找不到部署工具。请用官方安装包修复，完成后点「重新检测」。";
+                    break;
+                case ImeState.Disabled:
+                    title="在 Windows 中启用小狼毫";action="打开语言设置";
+                    detail="已找到小狼毫，但 Windows 尚未启用这个键盘。请在中文的语言选项里添加「小狼毫」，返回后点「重新检测」。";
+                    break;
+                case ImeState.Available:
+                    title="启用达达拼音方案";action="启用达达方案";
+                    detail="Windows 已启用小狼毫。接下来会添加万象拼音词库、达达简繁方案和英文候选，保留已有的方案列表和主题。";
+                    break;
+                case ImeState.Legacy:
+                    title="为达达添加万象拼音";action="添加万象拼音";
+                    detail="已检测到旧版达达。升级将存档旧配置并增加万象拼音词库。原有简繁方案和用户词库会保留。";
+                    break;
+                case ImeState.Pending:
+                    title="万象拼音还未生效";action="重新部署";
+                    detail="请在小狼毫「输入法设定」中勾选「达达DaDa · 万象拼音」，然后重新部署。已有的个人方案列表会保留。";
+                    break;
+                case ImeState.Ready:
+                    title="输入法已就绪";action="重新部署";
+                    detail="按 Win + 空格切到「小狼毫」，按 F4 选择「达达DaDa · 万象拼音」。输入 nihao，出现「你好」后按 Ctrl + Y，再按空格输入 Hello。";
+                    break;
+                default:
+                    title="暂时无法检测输入法";action="重新检测";
+                    detail="无法确认 Windows 键盘或方案状态。请检查小狼毫安装和 Rime 文件夹权限后重试。";
+                    break;
+            }
+            Txt("InstallTitle").Text=title;
+            Ui<StackPanel>("SwitchHint").Visibility=state==ImeState.Missing?Visibility.Visible:Visibility.Collapsed;
+            Txt("RimeStatus").Text=detail;
+            Btn("Enable").Content=action;
+            Btn("Setup").Content=state==ImeState.Ready?"输入法已就绪":state==ImeState.Missing?action:"设置输入法";
+            Btn("Install").Content=state==ImeState.Ready?"试打拼音":action;
+            Btn("Skip").Content=state==ImeState.Ready?"打开翻译面板":"先用翻译面板";
+            Btn("Restore").Visibility=Weasel.Enabled(Assets.Root)?Visibility.Visible:Visibility.Collapsed;
+            Btn("Refresh").Visibility=state==ImeState.Disabled||state==ImeState.Incomplete||state==ImeState.Pending
+                ?Visibility.Visible:Visibility.Collapsed;
+            var icon=KeyboardIcon.Applied();
+            Btn("SystemIcon").Visibility=icon.HasValue&&(icon.Value||state==ImeState.Ready)?Visibility.Visible:Visibility.Collapsed;
+            Btn("SystemIcon").Content=icon==true?"恢复 Win + 空格原图标":"在 Win + 空格中使用 DA 图标";
+            RenderButtons();
         }
         void ConnectPipe(){
             if(!Weasel.Enabled(Assets.Root))return;
@@ -70,28 +157,50 @@ namespace DaDa {
         }
         async void ChangeProfile(bool restore){
             if(installing)return;
-            installing=true;ProfileStatus();
+            var previous=ime;
+            installing=true;
             string message=null;
             try{
-                if(!restore&&Weasel.Deployer()==null){
-                    if(!Confirm("从 GitHub 下载并校验官方小狼毫 0.17.4 安装包（约 12 MB）？\n请在安装向导里保留朙月拼音，安装完成后返回达达。"))return;
-                    Txt("RimeStatus").Text="正在获取小狼毫并等待安装向导完成…";
-                    await Task.Run(()=>Weasel.DownloadInstaller());
-                    if(Weasel.Deployer()==null)throw new IOException("还未检测到小狼毫。安装完成后请再次点击接入。");
-                }
                 Assets.Root=Weasel.UserRoot();
+                ProfileStatus();
+                if(!restore&&(previous!=ime||ime==ImeState.Unknown))return;
+                if(!restore&&(ime==ImeState.Disabled||ime==ImeState.Incomplete)){
+                    string url=ime==ImeState.Disabled?"ms-settings:regionlanguage":"https://github.com/rime/weasel/releases/tag/0.17.4";
+                    Process.Start(new ProcessStartInfo(url){UseShellExecute=true});
+                    return;
+                }
                 var root=Assets.Root;
+                bool fresh=!restore&&ime==ImeState.Missing;
+                if(fresh){
+                    if(!Confirm("安装内置的小狼毫 0.17.4 和万象拼音词库，并在以下目录接入达达？\n\n"+root+
+                        "\n\n小狼毫会随 Windows 启动。请在系统授权窗口核对 weasel-0.17.4.0-installer.exe。现有输入法会保留。"))return;
+                    Txt("RimeStatus").Text="正在校验并安装内置小狼毫，请在 Windows 弹出的窗口中允许安装…";
+                    await Task.Run(()=>Weasel.InstallWeasel());
+                    Assets.Root=Weasel.UserRoot();
+                    ProfileStatus();
+                    if(ime==ImeState.Missing)throw new IOException("没有检测到小狼毫，请检查 Windows 安装权限后再试。");
+                    if(ime!=ImeState.Available&&ime!=ImeState.Pending&&ime!=ImeState.Ready)return;
+                    fresh=String.Equals(root,Assets.Root,StringComparison.OrdinalIgnoreCase);
+                    root=Assets.Root;
+                }
                 if(restore){
                     if(!Confirm("将达达添加的配置改名存档，恢复原来的空文件，随后重新部署。小狼毫和用户词库会保留。继续吗？"))return;
-                    Weasel.Restore(root);
+                    await Task.Run(()=>Weasel.Restore(root));
+                }else if(ime==ImeState.Legacy){
+                    if(!Confirm("将旧版达达配置存档，添加万象拼音并重新部署？\n\n"+root+"\n\n原有词库会保留。发现个人修改时将停止升级。"))return;
+                    Txt("RimeStatus").Text="正在存档配置并添加万象拼音词库…";
+                    await Task.Run(()=>Weasel.Upgrade(root));
                 }else if(!Weasel.Enabled(root)){
-                    if(!Confirm("在以下 Rime 目录添加达达拼音方案、翻译组件和蓝白主题，并重新部署？\n\n"+root+"\n\n已有的方案列表和主题会保留。拼音补丁冲突时停止接入。"))return;
-                    Weasel.InstallTo(root,"DaDa_"+Guid.NewGuid().ToString("N"));
+                    if(!fresh&&!Confirm("在以下 Rime 目录添加万象拼音词库、达达简繁方案、翻译组件和蓝白主题，并重新部署？\n\n"+root+"\n\n已有的方案列表和主题会保留。拼音补丁冲突时停止接入。"))return;
+                    Txt("RimeStatus").Text="正在解压万象拼音词库…";
+                    await Task.Run(()=>Weasel.InstallTo(root,"DaDa_"+Guid.NewGuid().ToString("N")));
                 }
-                Txt("RimeStatus").Text="正在重新部署小狼毫，请稍候…";
-                if(Weasel.Deployer()!=null)await Task.Run(()=>Weasel.Deploy());
+                Txt("RimeStatus").Text="正在部署小狼毫。首次编译万象拼音词库可能需要几分钟，请稍候…";
+                if(!restore||Weasel.Deployer()!=null)await Task.Run(()=>Weasel.Deploy());
                 if(restore)message="已撤销接入。达达配置已改名存档，小狼毫仍可使用。";
-            }catch(WebException){message="下载失败。请从 github.com/rime/weasel/releases 安装小狼毫，然后重试。";}
+            }
+             catch(Win32Exception e){message=e.NativeErrorCode==1223?"已取消 Windows 授权。可重新安装或先用翻译面板。":"无法启动安装程序或系统设置，请检查 Windows 权限。";}
+             catch(InvalidDataException e){message=e.Message;}
              catch(IOException e){message=e.Message;}
              catch{message="接入未完成。请确认小狼毫已安装，用户目录可写，再重试。";}
             finally{

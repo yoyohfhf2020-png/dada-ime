@@ -2,6 +2,7 @@
 patch:
   "schema/name": "达达DaDa · 繁體"
   "schema/icon": "DaDa.ico"
+  "schema/ascii_icon": "DaDa.ico"
   "dada/channel": "DaDa_CHANNEL"
   "engine/processors/@before 0": lua_processor@*dada*key
   "engine/filters/+": [lua_filter@*dada*translate]

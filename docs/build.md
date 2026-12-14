@@ -8,12 +8,12 @@
 .\build.ps1
 ```
 
-默认输出位于 `out\<时间>\DaDa-Windows-x64.exe`。只需分发这个 EXE。编译器会嵌入界面、图标、短语表、配置模板、许可和简繁转换组件。构建过程不会安装小狼毫，也不会读取 Rime 用户目录或模型设置。
+默认输出位于 `out\<时间>\DaDa-Windows-x64.exe`。运行时只需这个 EXE。编译器会嵌入原版小狼毫安装程序、万象拼音词库、界面、图标、短语表、配置模板、许可和简繁转换组件。构建不会安装小狼毫，也不会读取 Rime 用户目录或模型设置。发布时请在下载入口同时提供[第三方声明、源码及构建入口](../THIRD_PARTY.md)。
 
-首次构建会获取[官方 OpenCC 1.4.2 x64 便携版](https://github.com/BYVoid/OpenCC/releases/tag/ver.1.4.2)，校验 SHA-256 后提取所需组件。已有压缩包时可以指定本地文件。
+构建脚本获取 [OpenCC 1.4.2 x64 便携版](https://github.com/BYVoid/OpenCC/releases/tag/ver.1.4.2)、[小狼毫 0.17.4](https://github.com/rime/weasel/releases/tag/0.17.4) 和[万象拼音 Lite v18.4.0](https://github.com/amzxyz/rime-wanxiang/releases/tag/v18.4.0)。远程与本地文件均先校验 SHA-256。万象词库只提取 `zi`、`jichu`、`cuoyin`、`duoyin`、`diming`、`mingren` 和 `yiren` 的无声调词条，合并后用 gzip 压缩。离线构建时传入三个文件。
 
 ```powershell
-.\build.ps1 -OpenCCArchive .\OpenCC-1.4.2-windows-x64-portable.zip -OutDir .\out\local
+.\build.ps1 -OpenCCArchive .\OpenCC-1.4.2-windows-x64-portable.zip -WeaselInstaller .\weasel-0.17.4.0-installer.exe -WanxiangArchive .\rime-wanxiang-lite.zip -OutDir .\out\local
 ```
 
 每次指定新的输出目录，防止覆盖已有构建。Windows 下载版当前没有代码签名。核对发行包时请用同一个版本发布页中的 `SHA256SUMS.txt`，重新编译时编译器写入的元数据可能不同。
@@ -24,7 +24,7 @@ Get-FileHash -Algorithm SHA256 -LiteralPath .\DaDa-Windows-x64.exe
 
 ## 测试
 
-发行程序支持独立自检。它会在临时目录生成测试文件并保留，不打开主窗口，不接管输入法或快捷键。退出码 0 表示查词、简繁转换、接入与撤销、界面加载通过。
+发行程序支持独立自检。它会在临时目录生成测试文件并保留，不打开主窗口，不安装小狼毫，不接管输入法或快捷键。退出码 0 表示查词、简繁转换、内置安装包校验、万象词库解压、接入与撤销、界面加载通过。
 
 ```powershell
 $check = Start-Process -FilePath .\DaDa-Windows-x64.exe -ArgumentList '--self-test' -Wait -PassThru -WindowStyle Hidden
@@ -38,7 +38,7 @@ $check.ExitCode
 python.exe .\tests\integration.py .\out\checks\DaDa.Checks.exe
 ```
 
-可选的原生候选测试需要小狼毫 0.17.4 安装在默认的 `%ProgramFiles%\Rime\weasel-0.17.4` 目录。测试只使用新生成的临时 Rime 配置，通过 librime 接口模拟输入，验证简繁方案、英文候选上屏、保留原文、取消候选和 AI 候选往返。测试不会向当前应用发送按键。
+可选的原生候选测试需要小狼毫 0.17.4 安装在默认的 `%ProgramFiles%\Rime\weasel-0.17.4` 目录。测试只使用新生成的临时 Rime 配置，通过 librime 接口模拟输入，验证万象词库、简繁方案、图标配置、英文候选上屏、保留原文、取消候选和 AI 候选往返。测试不会向当前应用发送按键，也不会更改 Windows 键盘图标。
 
 ```powershell
 python.exe .\tests\integration.py .\out\checks\DaDa.Checks.exe --rime

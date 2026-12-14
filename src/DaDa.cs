@@ -20,8 +20,8 @@ using Forms=System.Windows.Forms;
 [assembly: AssemblyTitle("达达DaDa")]
 [assembly: AssemblyProduct("达达DaDa")]
 [assembly: AssemblyDescription("达达DaDa · 本地输入与翻译")]
-[assembly: AssemblyVersion("2.1.0.0")]
-[assembly: AssemblyFileVersion("2.1.0.0")]
+[assembly: AssemblyVersion("2.2.0.0")]
+[assembly: AssemblyFileVersion("2.2.0.0")]
 
 namespace DaDa {
     sealed partial class App {
@@ -65,17 +65,22 @@ namespace DaDa {
 #if CHECKS
             return Check(args);
 #else
+            if(args.Length==1&&args[0]=="--apply-da-icon")return KeyboardIcon.Set(true);
+            if(args.Length==1&&args[0]=="--restore-weasel-icon")return KeyboardIcon.Set(false);
             if(args.Length==1&&args[0]=="--self-test"){
                 try{
                     Assets.Folder=Path.Combine(Path.GetTempPath(),"DaDaIME-check-"+Guid.NewGuid().ToString("N"));
                     if(Engine.Run("translate-auto","你好",false).output!="Hello")return 2;
                     if(Engine.Run("t2s","網絡",false).output!="网络")return 3;
                     Assets.Root=Path.Combine(Assets.Folder,"Rime");
+                    Weasel.ExtractInstaller();
                     Weasel.InstallTo(Assets.Root,"DaDa_1234abcd");
                     Weasel.Restore(Assets.Root);
                     var checkApp=new Application{ShutdownMode=ShutdownMode.OnExplicitShutdown};
                     var checkPanel=new App();
                     checkPanel.Load();
+                    checkPanel.RenderProfile(ImeState.Missing);
+                    checkPanel.Welcome();
                     checkPanel.Options(true);
                     checkPanel.Options(false);
                     checkApp.Shutdown();
@@ -135,7 +140,8 @@ namespace DaDa {
             Ui<Grid>("Header").MouseLeftButtonDown+=(o,e)=> {if(e.ButtonState==MouseButtonState.Pressed)win.DragMove();};
             win.PreviewKeyDown+=(o,e)=>{
                 if(e.Key==Key.Escape){
-                    if(Ui<Border>("Options").Visibility==Visibility.Visible) Options(false); else Hide();
+                    if(installing){e.Handled=true;return;}
+                    if(Ui<Grid>("Welcome").IsVisible||Ui<Border>("Options").IsVisible) Options(false); else Hide();
                     e.Handled=true;
                 } else if(e.Key==Key.Return && Keyboard.Modifiers==ModifierKeys.Control && Ui<Grid>("Body").IsVisible){
                     Manual(); e.Handled=true;
@@ -239,10 +245,22 @@ namespace DaDa {
             win.Hide();
             if(!hiddenBefore){hiddenBefore=true;Notify("达达DaDa 已收起","点击托盘 DA 图标重新打开",false);}
         }
-        bool hiddenBefore;
+        bool hiddenBefore,firstOpen=true;
         void Show(){
             quiet=false;
             win.Show(); win.WindowState=WindowState.Normal;win.Activate();
+            OpenPage();
+            CheckService();
+        }
+        void OpenPage(){
+            if(installing)return;
+            bool welcome=firstOpen||Ui<Grid>("Welcome").IsVisible;
+            firstOpen=false;
+            ProfileStatus();
+            if(welcome&&ime!=ImeState.Ready&&pendingCopy==null){
+                Welcome();
+                return;
+            }
             Options(false);
             if(pendingCopy!=null && !busy) {
                 output.Text=pendingCopy;pendingCopy=null;
@@ -251,14 +269,18 @@ namespace DaDa {
                 Message("剪贴板发生了变化，结果仅显示在这里",false);
             }
             input.Focus();
-            CheckService();
         }
         void Options(bool state){
+            Ui<Grid>("Welcome").Visibility=Visibility.Collapsed;
+            Ui<Grid>("Footer").Visibility=Btn("Setup").Visibility=Btn("Server").Visibility=Visibility.Visible;
             Ui<Border>("Options").Visibility=state?Visibility.Visible:Visibility.Collapsed;
             Ui<Grid>("Body").Visibility=state?Visibility.Collapsed:Visibility.Visible;
             Btn("Help").Content=state?"返回面板":"接入与设置";
             if(!state){if(input.Text.Length==0&&!busy)ResetOutput();input.Focus();}
-            else Ui<ScrollViewer>("SettingsScroll").ScrollToTop();
+            else {
+                if(!installing)ProfileStatus();
+                Ui<ScrollViewer>("SettingsScroll").ScrollToTop();
+            }
         }
         void Choose(int i){
             if(busy)return;

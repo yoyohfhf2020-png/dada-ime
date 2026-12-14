@@ -51,7 +51,7 @@
           <TextBlock Text="达达DaDa" Margin="11,0,0,1" VerticalAlignment="Center" FontSize="20" FontWeight="Bold"/>
         </StackPanel>
         <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right">
-          <Button Name="Setup" Padding="8,5" Margin="0,0,8,0" FontSize="13" Content="接入小狼毫" Foreground="#1851D8"/>
+          <Button Name="Setup" Padding="8,5" Margin="0,0,8,0" FontSize="13" Content="安装输入法" Foreground="#1851D8"/>
           <Button Name="Server" Padding="9,5" FontSize="12" Background="#F2F6FB" ToolTip="本机模型服务">
             <StackPanel Orientation="Horizontal"><Ellipse Name="Dot" Width="7" Height="7" Fill="#90A1BA" Margin="0,0,7,0"/><TextBlock Name="Status" Text="离线词典"/></StackPanel>
           </Button>
@@ -101,7 +101,7 @@
           </Grid>
         </Border>
       </Grid>
-      <Grid Grid.Row="2" Margin="23,0,18,0">
+      <Grid Name="Footer" Grid.Row="2" Margin="23,0,18,0">
         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
           <Border BorderBrush="#D8E1F2" BorderThickness="1" CornerRadius="5" Padding="6,2"><TextBlock Name="QuickKey" Text="Alt + /" Foreground="#32507F" FontSize="12" FontWeight="SemiBold"/></Border>
           <TextBlock Name="QuickHint" Text="复制后快速翻译" Margin="8,0" Foreground="#63728A" FontSize="12" VerticalAlignment="Center"/>
@@ -114,11 +114,12 @@
             <Border Background="#F2F6FF" CornerRadius="12" Padding="14,9,14,11">
               <StackPanel>
                 <DockPanel>
-                  <Button Name="Enable" DockPanel.Dock="Right" Background="#1752F3" Foreground="White" Content="接入小狼毫"/>
+                  <Button Name="Enable" DockPanel.Dock="Right" Background="#1752F3" Foreground="White" Content="安装输入法"/>
                   <Button Name="Restore" DockPanel.Dock="Right" Content="撤销接入" Margin="0,0,5,0"/>
-                  <TextBlock VerticalAlignment="Center" FontSize="15" FontWeight="SemiBold" Text="拼音候选  ·  Ctrl + Y"/>
+                  <TextBlock VerticalAlignment="Center" FontSize="15" FontWeight="SemiBold" Text="Windows 输入法"/>
                 </DockPanel>
                 <TextBlock Name="RimeStatus" Margin="0,6,0,0" TextWrapping="Wrap" Foreground="#425878" LineHeight="20"/>
+                <Button Name="SystemIcon" Content="设置 Win + 空格图标" HorizontalAlignment="Left" Margin="-7,5,0,0" Padding="7,4" Foreground="#1851D8" Visibility="Collapsed"/>
               </StackPanel>
             </Border>
             <TextBlock Margin="2,14,0,6" Text="本机 AI  ·  可选" FontSize="15" FontWeight="SemiBold"/>
@@ -151,6 +152,46 @@
           </StackPanel>
         </ScrollViewer>
       </Border>
+      <Grid Name="Welcome" Grid.Row="1" Grid.RowSpan="2" Margin="28,6,28,24" Visibility="Collapsed">
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <StackPanel>
+          <TextBlock Name="InstallTitle" FontSize="25" FontWeight="Bold" Text="安装 Windows 输入法"/>
+          <TextBlock Margin="0,7,0,0" Foreground="#445A7D" Text="在记事本、浏览器和聊天框里打拼音，按 Ctrl + Y 选英文。"/>
+        </StackPanel>
+        <Border Grid.Row="1" Background="#F1F5FF" CornerRadius="13" Padding="19,14,19,16" Margin="0,21,0,0">
+          <StackPanel>
+            <DockPanel>
+              <TextBlock DockPanel.Dock="Right" Text="候选示例" Foreground="#62759B" FontSize="12" VerticalAlignment="Center"/>
+              <TextBlock Text="nihao" FontSize="19" FontWeight="SemiBold"/>
+            </DockPanel>
+            <StackPanel Orientation="Horizontal" Margin="0,11,0,0">
+              <Border Background="#1752F3" CornerRadius="8" Padding="13,7">
+                <TextBlock Foreground="White" FontSize="17"><Run FontSize="13">1&#x2002;</Run><Run FontWeight="SemiBold">Hello</Run></TextBlock>
+              </Border>
+              <TextBlock VerticalAlignment="Center" Margin="21,0,0,0" FontSize="17"><Run Foreground="#62759B" FontSize="13">2&#x2002;</Run>你好</TextBlock>
+              <TextBlock VerticalAlignment="Center" Margin="24,0,0,0" FontSize="17"><Run Foreground="#62759B" FontSize="13">3&#x2002;</Run>你号</TextBlock>
+            </StackPanel>
+          </StackPanel>
+        </Border>
+        <ScrollViewer Grid.Row="2" Margin="0,20,0,15" VerticalScrollBarVisibility="Auto">
+          <StackPanel>
+            <TextBlock Name="InstallStatus" Foreground="#425878" TextWrapping="Wrap" FontSize="15" LineHeight="24" Text="{Binding Text, ElementName=RimeStatus}"/>
+            <StackPanel Name="SwitchHint" Orientation="Horizontal" Margin="0,15,0,0">
+              <Border BorderBrush="#D8E1F2" BorderThickness="1" CornerRadius="5" Padding="7,3">
+                <TextBlock Text="Win + 空格" Foreground="#32507F" FontSize="13" FontWeight="SemiBold"/>
+              </Border>
+              <TextBlock Text="安装后选择「小狼毫」即可使用" Foreground="#63728A" Margin="9,0,0,0" VerticalAlignment="Center"/>
+            </StackPanel>
+          </StackPanel>
+        </ScrollViewer>
+        <DockPanel Grid.Row="3" Height="42">
+          <Button Name="Install" DockPanel.Dock="Right" Background="#1752F3" Foreground="White" FontWeight="SemiBold" Padding="22,6" Content="安装输入法"/>
+          <Button Name="Refresh" DockPanel.Dock="Right" Content="重新检测" Foreground="#1851D8" Margin="0,0,8,0"/>
+          <Button Name="Skip" HorizontalAlignment="Left" Margin="-8,0,0,0" Content="先用翻译面板"/>
+        </DockPanel>
+      </Grid>
     </Grid>
   </Border>
 </Window>

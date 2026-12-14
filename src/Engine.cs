@@ -42,7 +42,10 @@ namespace DaDa {
         }
         internal static string Text(string name){return Utf8.GetString(Data(name)).TrimStart('\uFEFF');}
         internal static string Hash(byte[] bytes) {
-            using(var sha=SHA256.Create()) return BitConverter.ToString(sha.ComputeHash(bytes)).Replace("-","").ToLowerInvariant();
+            using(var stream=new MemoryStream(bytes))return Hash(stream);
+        }
+        internal static string Hash(Stream stream) {
+            using(var sha=SHA256.Create()) return BitConverter.ToString(sha.ComputeHash(stream)).Replace("-","").ToLowerInvariant();
         }
         internal static void Create(string file,byte[] data) {
             Directory.CreateDirectory(Path.GetDirectoryName(file));
@@ -94,13 +97,14 @@ namespace DaDa {
             return Path.Combine(root,"bin","opencc.exe");
         }
         [DllImport("kernel32.dll",CharSet=CharSet.Unicode)]
-        static extern int LCMapStringEx(string locale,uint flags,string source,int len,StringBuilder dest,int count,IntPtr version,IntPtr reserved,IntPtr sort);
+        static extern int LCMapStringEx(string locale,uint flags,string source,int len,[Out] char[] dest,int count,IntPtr version,IntPtr reserved,IntPtr sort);
         internal static string Map(string text,bool traditional) {
             uint flags=traditional ? 0x04000000u:0x02000000u;
-            var buf=new StringBuilder(text.Length*3+4);
-            int rc=LCMapStringEx("zh-CN",flags,text,text.Length,buf,buf.Capacity,IntPtr.Zero,IntPtr.Zero,IntPtr.Zero);
+            // With an explicit source length Windows need not append a NUL.
+            var buf=new char[text.Length*3+4];
+            int rc=LCMapStringEx("zh-CN",flags,text,text.Length,buf,buf.Length,IntPtr.Zero,IntPtr.Zero,IntPtr.Zero);
             if(rc==0)throw new IOException();
-            return buf.ToString();
+            return new string(buf,0,rc);
         }
         internal static string ConvertText(string text,bool traditional,out string engine){
             try{
