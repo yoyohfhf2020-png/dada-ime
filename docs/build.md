@@ -33,6 +33,8 @@ $check.ExitCode
 
 完整测试额外需要 Python 3.10+ x64，仅使用标准库。测试会启动一个回环 HTTP 模拟服务，检查词典、OpenCC、Windows 转换、配置冲突保护、剪贴板时效、WPF 面板及模型接口。OpenCC 测试要求系统具备其所需的 Visual C++ x64 运行库。
 
+`-Checks` 构建中的 API 客户端只连接测试进程的回环端口。测试使用随机生成的占位密钥和独立目录，覆盖八家预设及自定义网关、模型列表、固定短句测试、用户范围加密、错误与超时处理、切换时的密钥隔离、剪贴板授权和本机回退。正式包单独构建并运行 `--self-test`，不包含测试接口或测试凭证。无需在仓库或环境变量中填写任何 API Key。
+
 ```powershell
 .\build.ps1 -Checks -OutDir .\out\checks
 python.exe .\tests\integration.py .\out\checks\DaDa.Checks.exe

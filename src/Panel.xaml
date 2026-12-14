@@ -52,7 +52,7 @@
         </StackPanel>
         <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right">
           <Button Name="Setup" Padding="8,5" Margin="0,0,8,0" FontSize="13" Content="安装输入法" Foreground="#1851D8"/>
-          <Button Name="Server" Padding="9,5" FontSize="12" Background="#F2F6FB" ToolTip="本机模型服务">
+          <Button Name="Server" Padding="9,5" FontSize="12" Background="#F2F6FB" ToolTip="配置翻译 API 与本机模型">
             <StackPanel Orientation="Horizontal"><Ellipse Name="Dot" Width="7" Height="7" Fill="#90A1BA" Margin="0,0,7,0"/><TextBlock Name="Status" Text="离线词典"/></StackPanel>
           </Button>
           <Border Width="1" Height="17" Background="#DCE5F4" Margin="13,0,8,0"/>
@@ -138,12 +138,21 @@
                 <Button Name="SystemIcon" Content="设置 Win + 空格图标" HorizontalAlignment="Left" Margin="-7,5,0,0" Padding="7,4" Foreground="#1851D8" Visibility="Collapsed"/>
               </StackPanel>
             </Border>
+            <Border Margin="0,10,0,0" Padding="14,10" CornerRadius="12" BorderBrush="#D6E3FF" BorderThickness="1">
+              <DockPanel>
+                <Button Name="ApiOpen" DockPanel.Dock="Right" VerticalAlignment="Center" Content="配置 API" Padding="13,6" Margin="10,0,0,0" Background="#1752F3" Foreground="White"/>
+                <StackPanel>
+                  <TextBlock Text="翻译 API" FontSize="15" FontWeight="SemiBold"/>
+                  <TextBlock Name="ApiSummary" Text="可选 DeepSeek、通义千问等服务" Foreground="#526786" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"/>
+                </StackPanel>
+              </DockPanel>
+            </Border>
             <TextBlock Margin="2,14,0,6" Text="本机 AI  ·  可选" FontSize="15" FontWeight="SemiBold"/>
             <TextBlock Foreground="#425878" Text="已有模型可直接查找。首次使用可先安装 Ollama，再下载模型。" TextWrapping="Wrap"/>
             <StackPanel Orientation="Horizontal" Margin="0,7,0,9">
               <Button Name="Ollama" Background="#F1F5FC" Content="安装 Ollama"/>
               <Button Name="Pull" Margin="6,0" Background="#F1F5FC" Content="下载 Qwen 1.5B"/>
-              <Button Name="Off" Content="关闭 AI"/>
+              <Button Name="Off" Content="关闭本机 AI"/>
             </StackPanel>
             <DockPanel Height="33">
               <Border BorderBrush="#CAD6E9" BorderThickness="1" CornerRadius="6" Width="74">
@@ -168,6 +177,87 @@
           </StackPanel>
         </ScrollViewer>
       </Border>
+      <Grid Name="ApiPage" Grid.Row="1" Grid.RowSpan="2" Margin="24,0,24,19" Visibility="Collapsed" TextElement.FontSize="13">
+        <Grid.Resources>
+          <Style TargetType="ComboBox">
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Background" Value="White"/>
+            <Setter Property="Padding" Value="7,3"/>
+            <Setter Property="BorderBrush" Value="#CAD8EF"/>
+            <Setter Property="Foreground" Value="#172F55"/>
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="MaxDropDownHeight" Value="216"/>
+          </Style>
+          <Style x:Key="ApiField" TargetType="Border">
+            <Setter Property="BorderBrush" Value="#CAD8EF"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="7"/>
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="Padding" Value="9,0"/>
+            <Style.Triggers>
+              <Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter Property="BorderBrush" Value="#215FF3"/></Trigger>
+            </Style.Triggers>
+          </Style>
+        </Grid.Resources>
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <DockPanel Margin="0,0,0,6">
+          <Button Name="ApiBack" DockPanel.Dock="Right" Content="返回设置" Padding="9,4" Foreground="#1851D8"/>
+          <TextBlock Text="翻译 API" FontSize="21" FontWeight="Bold" VerticalAlignment="Center"/>
+        </DockPanel>
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Name="ApiScroll">
+          <StackPanel Name="ApiForm">
+            <Grid>
+              <Grid.ColumnDefinitions><ColumnDefinition Width="3*"/><ColumnDefinition Width="2*"/></Grid.ColumnDefinitions>
+              <StackPanel Margin="0,0,12,0">
+                <TextBlock Text="服务商" Foreground="#435879" Margin="0,0,0,4"/>
+                <ComboBox Name="ApiProvider" AutomationProperties.Name="API 服务商"/>
+              </StackPanel>
+              <StackPanel Grid.Column="1">
+                <TextBlock Text="翻译风格" Foreground="#435879" Margin="0,0,0,4"/>
+                <ComboBox Name="ApiStyle" AutomationProperties.Name="翻译风格"/>
+              </StackPanel>
+            </Grid>
+            <TextBlock Margin="0,6,0,3" Text="接口地址  ·  Base URL" Foreground="#435879"/>
+            <Border Style="{StaticResource ApiField}" Name="ApiAddressBox">
+              <TextBox Name="ApiAddress" InputMethod.IsInputMethodEnabled="False" AutomationProperties.Name="API 接口地址" MaxLength="1024" FontSize="13" TextBlock.LineHeight="18" AcceptsReturn="False" TextWrapping="NoWrap" VerticalScrollBarVisibility="Disabled" VerticalContentAlignment="Center"/>
+            </Border>
+            <DockPanel Margin="0,6,0,3">
+              <Button Name="ApiHelp" DockPanel.Dock="Right" Content="服务商文档 ↗" Foreground="#1851D8" Padding="4,0"/>
+              <TextBlock Text="API Key  ·  由当前 Windows 账户加密保存" VerticalAlignment="Center" Foreground="#435879"/>
+            </DockPanel>
+            <DockPanel>
+              <Button Name="ApiList" Content="获取模型" DockPanel.Dock="Right" Width="92" Margin="10,0,0,0" Background="#EEF4FF" Foreground="#174ED8" Padding="8,4"/>
+              <Border Style="{StaticResource ApiField}">
+                <Grid>
+                  <TextBlock Name="ApiKeyHint" Text="粘贴服务商密钥" VerticalAlignment="Center" Foreground="#778AA7" IsHitTestVisible="False"/>
+                  <PasswordBox Name="ApiKey" InputMethod.IsInputMethodEnabled="False" AutomationProperties.Name="API Key" MaxLength="4096" BorderThickness="0" Background="Transparent" VerticalContentAlignment="Center" Padding="0,0,2,0" FontSize="14"/>
+                </Grid>
+              </Border>
+            </DockPanel>
+            <TextBlock Margin="0,6,0,3" Text="模型 ID  ·  可直接填写" Foreground="#435879"/>
+            <DockPanel>
+              <Button Name="ApiTest" Content="测试连接" ToolTip="发送固定的短句进行翻译，可能产生少量费用" DockPanel.Dock="Right" Width="92" Margin="10,0,0,0" Background="#EEF4FF" Foreground="#174ED8" Padding="8,4"/>
+              <ComboBox Name="ApiModel" InputMethod.IsInputMethodEnabled="False" IsEditable="True" IsTextSearchEnabled="False" AutomationProperties.Name="API 模型 ID"/>
+            </DockPanel>
+            <WrapPanel Margin="0,10,0,4">
+              <CheckBox Name="ApiCandidates" VerticalContentAlignment="Center" Content="Ctrl + Y 候选" Margin="0,0,20,0"/>
+              <CheckBox Name="ApiShortcuts" VerticalContentAlignment="Center" Content="快捷翻译" ToolTip="包括 Alt + / 等剪贴板翻译快捷键，默认不发送到 API" Margin="0,0,20,0"/>
+              <CheckBox Name="ApiFallback" VerticalContentAlignment="Center" Content="API 失败时用本机 AI"/>
+            </WrapPanel>
+            <TextBlock Text="启用后，面板和勾选的功能会发送词典未收录的待译文字。测试和翻译可能计费。" Margin="0,3,0,0" TextWrapping="Wrap" Foreground="#566D91" FontSize="12"/>
+          </StackPanel>
+        </ScrollViewer>
+        <Border Grid.Row="2" Background="#F2F6FF" CornerRadius="8" Padding="11,7" Margin="0,6,0,8">
+          <TextBlock Name="ApiStatus" FontSize="12" Foreground="#405E92" TextWrapping="Wrap" LineHeight="17" MaxHeight="38"/>
+        </Border>
+        <DockPanel Grid.Row="3" Height="35" LastChildFill="False">
+          <Button Name="ApiSave" Content="保存并启用" Padding="19,5" Background="#1752F3" Foreground="White" FontWeight="SemiBold" DockPanel.Dock="Right"/>
+          <Button Name="ApiOff" Content="关闭 API" Padding="12,5" Background="#F1F5FC" DockPanel.Dock="Right" Margin="0,0,9,0"/>
+          <Button Name="ApiForget" Content="清除此配置" Foreground="#A13D40" Padding="5,4" DockPanel.Dock="Left"/>
+        </DockPanel>
+      </Grid>
       <Grid Name="Welcome" Grid.Row="1" Grid.RowSpan="2" Margin="28,6,28,24" Visibility="Collapsed">
         <Grid.RowDefinitions>
           <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/>

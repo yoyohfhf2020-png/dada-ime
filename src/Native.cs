@@ -155,18 +155,20 @@ namespace DaDa {
                         if(parts.Length!=2 || !Regex.IsMatch(parts[0],"^[0-9a-f]{12,24}$") ||
                            parts[1].Length>128 || String.IsNullOrWhiteSpace(parts[1]) || Regex.IsMatch(parts[1],@"\p{Cc}")) continue;
                         if(enabled!=null&&!enabled())continue;
-                        if(Interlocked.CompareExchange(ref active,1,0)==0)
-                            Task.Run(()=> Respond(parts[0],parts[1]));
+                        if(Interlocked.CompareExchange(ref active,1,0)==0){
+                            var translate=Engine.Prepare("to-english",parts[1],true);
+                            Task.Run(()=>Respond(parts[0],translate));
+                        }
                         else notify("正在翻译上一条","请稍后再试",true);
                     }
                 } catch { Thread.Sleep(200); }
             }
         }
-        async Task Respond(string id,string text) {
+        async Task Respond(string id,Func<Answer> translate) {
             bool released=false;
             try {
                 notify("正在翻译候选","可以继续打字，原文不会自动替换",false);
-                var ans=Engine.Run("to-english",text,true);
+                var ans=translate();
                 var output=Regex.Replace(ans.output??"", @"\s+"," ").Trim();
                 bool valid=ans.ok && output.Length>0 && Encoding.UTF8.GetByteCount(output)<=1024 && !Regex.IsMatch(output,@"\p{Cc}");
                 using(var reply=Server(channel+"_"+id,PipeDirection.Out)) {

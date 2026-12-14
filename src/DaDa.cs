@@ -20,8 +20,8 @@ using Forms=System.Windows.Forms;
 [assembly: AssemblyTitle("达达DaDa")]
 [assembly: AssemblyProduct("达达DaDa")]
 [assembly: AssemblyDescription("达达DaDa · 本地输入与翻译")]
-[assembly: AssemblyVersion("2.3.0.0")]
-[assembly: AssemblyFileVersion("2.3.0.0")]
+[assembly: AssemblyVersion("2.4.0.0")]
+[assembly: AssemblyFileVersion("2.4.0.0")]
 
 namespace DaDa {
     sealed partial class App {
@@ -84,6 +84,8 @@ namespace DaDa {
                     checkPanel.RenderProfile(ImeState.Missing);
                     checkPanel.Welcome();
                     checkPanel.Options(true);
+                    checkPanel.OpenApi();
+                    if(checkPanel.EditingProvider.Id!="deepseek"||ApiSettings.Active!=null)return 6;
                     checkPanel.Options(false);
                     checkApp.Shutdown();
                     return 0;
@@ -138,12 +140,13 @@ namespace DaDa {
             Btn("Server").Click+=(o,e)=>{Options(true);CheckService();};
             Btn("Help").Click+=(o,e)=>Options(Ui<Border>("Options").Visibility!=Visibility.Visible);
             Btn("Quit").Click+=(o,e)=>Quit();
-            BindSetup();
+            BindApi();BindSetup();
             Ui<Grid>("Header").MouseLeftButtonDown+=(o,e)=> {if(e.ButtonState==MouseButtonState.Pressed)win.DragMove();};
             win.PreviewKeyDown+=(o,e)=>{
                 if(e.Key==Key.Escape){
                     if(installing){e.Handled=true;return;}
-                    if(Ui<Grid>("Welcome").IsVisible||Ui<Border>("Options").IsVisible) Options(false); else Hide();
+                    if(Ui<Grid>("ApiPage").IsVisible)Options(true);
+                    else if(Ui<Grid>("Welcome").IsVisible||Ui<Border>("Options").IsVisible) Options(false); else Hide();
                     e.Handled=true;
                 } else if(e.Key==Key.Return && Keyboard.Modifiers==ModifierKeys.Control && Ui<Grid>("Body").IsVisible){
                     Manual(); e.Handled=true;
@@ -176,6 +179,7 @@ namespace DaDa {
             var menu=new Forms.ContextMenuStrip();
             menu.Items.Add("打开达达DaDa",null,(o,e)=>Show());
             scriptItem=menu.Items.Add("切换简繁输入",null,(o,e)=>ToggleScript());
+            menu.Items.Add("配置翻译 API",null,(o,e)=>{Show();OpenApi();});
             menu.Items.Add("接入与设置",null,(o,e)=>{Show();Options(true);});
             menu.Items.Add(new Forms.ToolStripSeparator());
             menu.Items.Add("退出",null,(o,e)=>Quit());
@@ -250,6 +254,7 @@ namespace DaDa {
             quitting=true;Cleanup();Application.Current.Shutdown();
         }
         void Hide(){
+            LeaveApi();
             win.Hide();
             if(!hiddenBefore){hiddenBefore=true;Notify("达达DaDa 已收起","点击托盘 DA 图标重新打开",false);}
         }
@@ -279,6 +284,7 @@ namespace DaDa {
             input.Focus();
         }
         void Options(bool state){
+            LeaveApi();
             Ui<Grid>("Welcome").Visibility=Visibility.Collapsed;
             Ui<Grid>("Footer").Visibility=Btn("Setup").Visibility=Btn("Server").Visibility=Visibility.Visible;
             Ui<Border>("Options").Visibility=state?Visibility.Visible:Visibility.Collapsed;
@@ -315,21 +321,32 @@ namespace DaDa {
             Txt("Count").Text=count+" / "+maxChars;
             Txt("Count").Foreground=Color(count>maxChars?"#C03836":"#71819B");
             Btn("Run").IsEnabled=!busy && count<=maxChars;
-            string tip=Engine.Selected==null?"Ctrl + Enter 翻译  ·  长句请先连接本机 AI":"本机 AI  ·  Ctrl + Enter 翻译";
+            var api=ApiSettings.Active;
+            string tip=api!=null?"词典优先 · "+api.Source.Name+" API  ·  Ctrl + Enter 翻译":
+                Engine.Selected==null?"Ctrl + Enter 翻译  ·  长句可配置翻译 API 或本机 AI":"本机 AI  ·  Ctrl + Enter 翻译";
             Message(current<2?tip:"本机离线转换  ·  Ctrl + Enter 转换",false);
         }
         void State(bool online,string title) {
             Txt("Status").Text=title;
             Ui<System.Windows.Shapes.Ellipse>("Dot").Fill=Color(online?"#149067":"#8A9AB2");
-            Btn("Server").ToolTip=online?"本机模型已连接 · 查看设置":"连接本机 AI";
+            Btn("Server").ToolTip=online?"本机模型已连接 · 查看设置":"配置翻译 API 与本机模型";
         }
         async void CheckService(){
-            if(statusPending||quitting||busy)return;
+            if(quitting)return;
+            var api=ApiSettings.Active;
+            if(api!=null){
+                // Never poll billable services on startup or from the periodic UI timer.
+                Txt("Status").Text="API 已启用";
+                Ui<System.Windows.Shapes.Ellipse>("Dot").Fill=Color("#245BF3");
+                Btn("Server").ToolTip=api.Source.Name+" · "+api.ModelId+" · 查看设置";
+                return;
+            }
+            if(statusPending||busy)return;
             var expected=Engine.Selected;
             if(expected==null){State(false,"离线词典");return;}
             statusPending=true;
             var result=await Task.Run(()=>Engine.Run("status","",false));
-            if(Engine.Selected==expected)State(result.ok,result.ok?"本机 AI 在线":"AI 未连接");
+            if(Engine.Selected==expected&&ApiSettings.Active==null)State(result.ok,result.ok?"本机 AI 在线":"AI 未连接");
             statusPending=false;
         }
         bool canRun=true;
@@ -347,7 +364,7 @@ namespace DaDa {
             var original=input.Text;int i=current;
             Txt("Action").Text="处理中";
             Message(i<2?"正在翻译…":"正在离线转换…",false);
-            var result=await Task.Run(()=>Engine.Run(actions[i],original,false));
+            var result=await Task.Run(Engine.Prepare(actions[i],original,false));
             SetBusy(false);Txt("Action").Text=i<2?"翻译":"转换";
             RenderAnswer(result);
         }
@@ -355,7 +372,7 @@ namespace DaDa {
             if(a.ok) {
                 output.Text=a.output; output.ScrollToHome(); Btn("Copy").IsEnabled=true;
                 Message(a.engine+"   /   "+(a.latency_ms<1000?a.latency_ms+" ms":(a.latency_ms/1000.0).ToString("0.0")+" 秒"),false);
-                if(a.engine=="本机 AI"&&Engine.Selected!=null)State(true,"本机 AI 在线");
+                if(a.engine=="本机 AI"&&Engine.Selected!=null&&ApiSettings.Active==null)State(true,"本机 AI 在线");
             } else {Message(a.Problem(),true);}
         }
         void Copy(){
@@ -366,6 +383,9 @@ namespace DaDa {
             }else Message("剪贴板暂时不可用，请重试",true);
         }
         async void Quick(int index){
+            if(index<2&&Ui<Grid>("ApiPage").IsVisible){
+                Notify("设置密钥期间暂停快捷翻译","请先返回翻译面板或收起设置",false);return;
+            }
             if(busy){Notify("正在处理上一段文字","请稍等片刻",false);return;}
             uint captured=Native.GetClipboardSequenceNumber();
             if(!activeSource || !clock.Allows(captured,Stopwatch.GetTimestamp())) {
@@ -381,7 +401,7 @@ namespace DaDa {
             quiet=false;
             SetBusy(true);
             if(index<2)Notify("正在翻译","请等待完成提示",false);
-            var result=await Task.Run(()=>Engine.Run(actions[index],source,false));
+            var result=await Task.Run(Engine.Prepare(actions[index],source,false,true));
             SetBusy(false);
             if(!result.ok){Notify(labels[index]+"未完成",result.Problem(),true);return;}
             uint stamp;

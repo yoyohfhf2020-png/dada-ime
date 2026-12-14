@@ -11,6 +11,8 @@
 *.user
 *.userdb/
 *.channel
+api-profiles.dat
+api-profiles.dat.*.tmp
 DaDa.script
 *.profile
 *.disabled-*

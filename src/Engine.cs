@@ -161,17 +161,21 @@ namespace DaDa {
             return r;
         }
         static Dictionary<string,object> Json(HttpWebRequest r){
-            using(var resp=(HttpWebResponse)r.GetResponse()){
-                if(resp.StatusCode!=HttpStatusCode.OK || resp.ContentLength>1048576)throw new InvalidDataException();
-                using(var src=resp.GetResponseStream())
-                using(var dst=new MemoryStream()){
-                    var b=new byte[8192];int read;
-                    while((read=src.Read(b,0,b.Length))>0){
-                        if(dst.Length+read>1048576)throw new InvalidDataException();
-                        dst.Write(b,0,read);
-                    }
-                    return (Dictionary<string,object>)new JavaScriptSerializer().DeserializeObject(Assets.Utf8.GetString(dst.ToArray()));
+            using(var resp=(HttpWebResponse)r.GetResponse())return ReadJson(resp);
+        }
+        internal static Dictionary<string,object> ReadJson(HttpWebResponse resp,int limit=1048576){
+            if(resp.StatusCode!=HttpStatusCode.OK || resp.ContentLength>limit)throw new InvalidDataException();
+            using(var src=resp.GetResponseStream())
+            using(var dst=new MemoryStream()){
+                var b=new byte[8192];int read;
+                while((read=src.Read(b,0,b.Length))>0){
+                    if(dst.Length+read>limit)throw new InvalidDataException();
+                    dst.Write(b,0,read);
                 }
+                var json=new UTF8Encoding(false,true).GetString(dst.ToArray());
+                var obj=new JavaScriptSerializer{MaxJsonLength=limit}.DeserializeObject(json) as Dictionary<string,object>;
+                if(obj==null)throw new InvalidDataException();
+                return obj;
             }
         }
         internal static string[] List(int port){
@@ -219,6 +223,7 @@ namespace DaDa {
         internal static volatile Model Selected;
         internal static Preferences Load() {
             Selected=null;
+            ApiSettings.Load();
             try{
                 if(File.Exists(Settings)){
                     string[] lines=File.ReadAllLines(Settings);
@@ -244,9 +249,19 @@ namespace DaDa {
             if(zh+latin==0)throw new ArgumentException();
             return zh*4>=latin;
         }
-        internal static Answer Run(string action,string text,bool candidate){
+        internal static Answer Run(string action,string text,bool candidate,bool shortcut=false){
+            return Prepare(action,text,candidate,shortcut)();
+        }
+        // Capture the destination at the keystroke. A delayed job must never pick up
+        // a provider or a wider clipboard permission enabled after that keystroke.
+        internal static Func<Answer> Prepare(string action,string text,bool candidate,bool shortcut=false){
+            var model=Selected;
+            var api=ApiSettings.Active;
+            return ()=>Execute(action,text,candidate,shortcut,model,api);
+        }
+        static Answer Execute(string action,string text,bool candidate,bool shortcut,Model model,ApiProfile api){
             var clock=Stopwatch.StartNew();
-            Model model=Selected;
+            const string changed="翻译设置已更改，请重新发起翻译";
             try{
                 if(action=="status")
                     return new Answer{ok=model!=null&&LocalAI.List(model.Port).Contains(model.Id)};
@@ -258,15 +273,32 @@ namespace DaDa {
                 }else if(action=="translate-auto"||action=="to-english"){
                     bool toEnglish=action=="to-english" || ToEnglish(text);
                     output=DictionaryMode.Translate(text.Trim(),toEnglish);
-                    if(output!=null)provider="内置词典 · 离线";
-                    else {
-                        if(model==null)return Answer.Fail("词典未收录，请在「接入与设置」连接本机 AI");
+                    bool dictionaryHit=output!=null;
+                    if(dictionaryHit)provider="内置词典 · 离线";
+                    else if(ApiSettings.Active!=api||Selected!=model)return Answer.Fail(changed);
+                    else if(ApiSettings.IncludesKey(text))return Answer.Fail("文字包含已保存的 API Key，已取消翻译");
+                    else if(api!=null&&(!candidate||api.Candidates)&&(!shortcut||api.Shortcuts)){
+                        try{
+                            output=ApiClient.Translate(api,text,toEnglish,candidate);
+                            provider=api.Source.Name+" · "+api.ModelId;
+                        }catch(ApiProblem){
+                            if(!api.LocalFallback||model==null||ApiSettings.Active!=api||Selected!=model)throw;
+                            output=LocalAI.Translate(model,text,toEnglish,candidate);
+                            provider="本机 AI · API 暂不可用";
+                        }
+                    }else{
+                        if(model==null){
+                            if(api!=null)return Answer.Fail(candidate?"未启用 API 候选，请在翻译 API 中勾选 Ctrl + Y":"未启用 API 快捷翻译，请在翻译 API 中勾选快捷翻译");
+                            return Answer.Fail("词典未收录，请在「接入与设置」配置翻译 API 或本机 AI");
+                        }
                         output=LocalAI.Translate(model,text,toEnglish,candidate);
                         provider="本机 AI";
                     }
+                    if(!dictionaryHit&&(api!=ApiSettings.Active||Selected!=model))return Answer.Fail(changed);
                 }else return Answer.Fail("未识别的操作");
                 return new Answer{ok=true,output=output,engine=provider,latency_ms=(int)clock.ElapsedMilliseconds};
-            } catch(WebException e){
+            } catch(ApiProblem e){return Answer.Fail(e.Message);}
+              catch(WebException e){
                 if(e.Response!=null)e.Response.Close();
                 return Answer.Fail(e.Status==WebExceptionStatus.Timeout?"本机模型响应超时，请重试":"无法连接所选模型，请检查本机服务");
             } catch(ArgumentException){return Answer.Fail("请输入中文或英文");}

@@ -47,7 +47,7 @@ namespace DaDa {
             Btn("Off").Click+=(o,e)=>SaveModel(true);
             Btn("Licenses").Click+=(o,e)=>{
                 try{
-                    string folder=Path.Combine(Assets.Folder,"licenses-2.3.0");
+                    string folder=Path.Combine(Assets.Folder,"licenses-2.4.0");
                     foreach(var name in Assembly.GetExecutingAssembly().GetManifestResourceNames().Where(n=>n.StartsWith("license.",StringComparison.Ordinal))){
                         string path=Path.Combine(folder,Path.GetFileName(name.Substring(8)));
                         if(!File.Exists(path))Assets.Create(path,Assets.Data(name));
@@ -68,6 +68,7 @@ namespace DaDa {
             ModelStatus();
         }
         void Welcome(){
+            LeaveApi();
             Ui<Grid>("Body").Visibility=Ui<Border>("Options").Visibility=Ui<Grid>("Footer").Visibility=Visibility.Collapsed;
             Btn("Setup").Visibility=Btn("Server").Visibility=Visibility.Collapsed;
             Ui<Grid>("Welcome").Visibility=Visibility.Visible;
@@ -131,6 +132,7 @@ namespace DaDa {
         }
         void RenderButtons(){
             foreach(var id in new[]{"Enable","Restore","Install","Refresh","Skip","Setup","SystemIcon"})Btn(id).IsEnabled=!installing;
+            RefreshApiSummary();
             RenderScript();
         }
         void RenderProfile(ImeState state){
@@ -258,8 +260,8 @@ namespace DaDa {
         }
         void ModelStatus(){
             var m=Engine.Selected;
-            Txt("ModelStatus").Text=m==null?"AI 已关闭。词典和简繁转换可直接使用。":
-                "将待译文字发送到 127.0.0.1 的 "+m.Port+" 端口，模型为 "+m.Id+"。";
+            Txt("ModelStatus").Text=m==null?"本机 AI 已关闭，离线词典和简繁转换可用。":
+                "本机端口 "+m.Port+" · "+m.Id+(ApiSettings.Active==null?"。":"。启用 API 的功能优先使用所选服务商。");
         }
         int Port(){
             int port;

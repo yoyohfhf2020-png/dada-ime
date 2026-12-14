@@ -96,7 +96,7 @@ $options = @(
     "/resource:$installer,weasel-installer.exe","/resource:$dict,dada_wanxiang.dict.yaml.gz","/resource:$lua,dada.lua",
     "/r:$fx\WPF\PresentationCore.dll","/r:$fx\WPF\PresentationFramework.dll","/r:$fx\WPF\WindowsBase.dll",
     '/r:System.dll','/r:System.Core.dll','/r:System.Windows.Forms.dll','/r:System.Drawing.dll',
-    '/r:System.Xaml.dll','/r:System.Web.Extensions.dll'
+    '/r:System.Xaml.dll','/r:System.Web.Extensions.dll','/r:System.Security.dll'
 )
 foreach ($name in 'dada_wanxiang.schema.yaml','default.custom.yaml','luna_pinyin.custom.yaml','luna_pinyin_simp.custom.yaml','weasel.custom.yaml') {
     $options += "/resource:$PSScriptRoot\rime\$name,$name"
@@ -119,10 +119,10 @@ try {
         $options += "/resource:$dest,opencc.$entry"
     }
 } finally { $zip.Dispose() }
-$sources = @("$source\Native.cs","$source\Engine.cs","$source\Weasel.cs","$source\KeyboardIcon.cs","$source\DaDa.cs","$source\Connect.cs")
+$sources = @("$source\Native.cs","$source\Engine.cs","$source\Api.cs","$source\ApiPage.cs","$source\Weasel.cs","$source\KeyboardIcon.cs","$source\DaDa.cs","$source\Connect.cs")
 if ($Checks) {
     $options += @('/target:exe','/define:CHECKS')
-    $sources += "$PSScriptRoot\tests\Checks.cs"
+    $sources += @("$PSScriptRoot\tests\Checks.cs","$PSScriptRoot\tests\ApiChecks.cs")
 } else { $options += '/target:winexe' }
 & $compiler @options @sources
 if ($LASTEXITCODE -ne 0) { throw "编译失败 $LASTEXITCODE" }

@@ -192,7 +192,6 @@ namespace DaDa {
                 Shot(p.win,Path.Combine(qa,"panel.png"));
                 p.Options(true);
                 Shot(p.win,Path.Combine(qa,"settings.png"));
-                p.win.Hide();
                 int port=Int32.Parse(args[1]);
                 Require(!Model.IsAllowed("glm:cloud")&&!Model.IsAllowed("a\nb"),"model filtering");
                 Engine.Select(new Model(port,"fixture"));
@@ -202,7 +201,8 @@ namespace DaDa {
                 Require(Engine.Run("translate-auto","A new sentence.",false).output=="一个新句子。","local model translation");
                 Engine.Select(null);Engine.Load();
                 Require(Engine.Selected==null,"local model disabled");
-                Engine.Selected=new Model(port,"fixture");
+                p.CheckApi(qa,port);
+                p.win.Hide();
                 Require(File.ReadLines(Path.Combine(Assets.Root,"dada_wanxiang.dict.yaml")).Count(l=>l.Contains("\t")&&!l.StartsWith("#"))==1735527,"Wanxiang Lite seven tables");
                 Require(File.ReadLines(Path.Combine(Assets.Root,@"lua\dada.lua")).Count(l=>System.Text.RegularExpressions.Regex.IsMatch(l,"^[a-z]+[13]$"))==70640,
                     "Wanxiang exact English spellings");
