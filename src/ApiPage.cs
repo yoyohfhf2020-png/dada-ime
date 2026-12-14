@@ -160,7 +160,7 @@ namespace DaDa {
                     if(page==apiPageVersion)ApiMessage("测试成功 · 译文「"+preview+"」\n点击「保存并启用」后生效。");
                 }
             }catch(ApiProblem e){
-                if(page==apiPageVersion)ApiMessage(e.Message+(list&&apiPending?" 也可直接填写模型 ID。":""),true);
+                if(page==apiPageVersion)ApiMessage(e.Message,true);
             }
              catch{if(page==apiPageVersion)ApiMessage("请求未完成，请检查服务地址和模型设置。",true);}
             finally{apiPending=false;ApiButtons();}

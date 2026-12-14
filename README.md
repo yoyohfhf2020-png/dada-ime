@@ -9,7 +9,9 @@
 
 **一个 EXE 就能安装 Windows 输入法。** 内置[小狼毫 0.17.4](https://github.com/rime/weasel/tree/0.17.4)（[源码与构建说明](THIRD_PARTY.md)）和 [amzxyz 等贡献者的万象拼音 Lite v18.4.0 词库](https://github.com/amzxyz/rime-wanxiang/releases/tag/v18.4.0)（七张中文词表和英文词表，[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）。安装、打字、离线查词和简繁转换无需联网。
 
-## 2.4.0 本地预览
+## 2.4.1 本地预览
+
+修复 2.4.0 在部分 Windows 环境中初始化 HTTPS 失败，导致「获取模型」和「测试连接」无法连接服务商的问题。升级时先退出旧版达达，再运行新版。可以沿用已保存的 API 设置和输入法方案。
 
 **可以用自己的 API 翻译长句。** 右键任务栏的蓝白 **DA** 图标，选择 **配置翻译 API**。优先提供 [DeepSeek](https://api-docs.deepseek.com/zh-cn/) 和 [通义千问](https://help.aliyun.com/zh/model-studio/get-api-key)，另有智谱 GLM、豆包、硅基流动、OpenAI、Google Gemini、OpenRouter 和自定义 OpenAI 兼容服务。
 

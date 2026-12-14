@@ -170,8 +170,15 @@ namespace DaDa {
     }
 
     internal static class ApiClient {
-        // Use Windows' TLS policy even when the inbox compiler targets legacy defaults.
-        static ApiClient(){ServicePointManager.SecurityProtocol=SecurityProtocolType.SystemDefault;}
+        // Let Windows choose TLS using the entry assembly's .NET 4.8 defaults.
+        internal static bool ModernTlsDefaults {
+            get{
+                bool legacy;
+                return AppDomain.CurrentDomain.SetupInformation.TargetFrameworkName==".NETFramework,Version=v4.8"&&
+                    ServicePointManager.SecurityProtocol==SecurityProtocolType.SystemDefault&&
+                    !(AppContext.TryGetSwitch("Switch.System.Net.DontEnableSystemDefaultTlsVersions",out legacy)&&legacy);
+            }
+        }
 
         static ApiProblem Error(int code){
             switch(code){
@@ -179,6 +186,7 @@ namespace DaDa {
                 case 401:case 403:return new ApiProblem("认证失败，请检查 API Key、地域和模型权限。");
                 case 402:return new ApiProblem("服务商提示余额不足，请检查账户。");
                 case 404:case 405:return new ApiProblem("服务商未提供此接口或模型，请检查地址和模型 ID。");
+                case 407:return new ApiProblem("系统代理需要认证，请检查 Windows 代理设置。");
                 case 408:case 504:return new ApiProblem("API 响应超时，请稍后重试。");
                 case 429:return new ApiProblem("请求频率或额度达到上限，请检查配额后重试。");
                 default:
@@ -192,14 +200,7 @@ namespace DaDa {
         internal static int FixturePort;
         internal static int FixtureTimeout;
 #endif
-        static Dictionary<string,object> Send(ApiProfile profile,string path,object body,int timeout){
-            profile.Validate(body!=null);
-            string endpoint=profile.Endpoint+path;
-#if CHECKS
-            if(FixturePort<1024||FixturePort>65535)throw new ApiProblem("测试服务未启动。");
-            if(FixtureTimeout>0)timeout=Math.Min(FixtureTimeout,timeout);
-            endpoint="http://127.0.0.1:"+FixturePort+"/fixture/"+profile.Service+new Uri(endpoint).AbsolutePath;
-#endif
+        static HttpWebRequest NewRequest(string endpoint,int timeout){
             var request=(HttpWebRequest)WebRequest.Create(endpoint);
             request.AllowAutoRedirect=false;
             request.UseDefaultCredentials=false;
@@ -208,19 +209,69 @@ namespace DaDa {
             request.ReadWriteTimeout=timeout;
             request.Accept="application/json";
             request.CachePolicy=new System.Net.Cache.RequestCachePolicy(System.Net.Cache.RequestCacheLevel.NoCacheNoStore);
-            request.Headers[HttpRequestHeader.Authorization]="Bearer "+profile.Secret;
 #if CHECKS
             request.Proxy=null;
 #endif
+            return request;
+        }
+        static void PostJson(HttpWebRequest request,byte[] bytes){
+            request.Method="POST";
+            request.ContentType="application/json; charset=utf-8";
+            request.ContentLength=bytes.Length;
+            using(var s=request.GetRequestStream())s.Write(bytes,0,bytes.Length);
+        }
+#if !CHECKS
+        // Opt-in release check. Never load profiles or include a key, model, or user text.
+        internal static int CheckDeepSeekTransport(){
+            if(!ModernTlsDefaults)return 7;
+            string origin=Provider.Find("deepseek").Base;
+            foreach(var path in new[]{"/models","/chat/completions"}){
+                bool post=path!="/models";
+                int failure=post?9:8;
+                try{
+                    var request=NewRequest(origin+path,12000);
+                    if(post)PostJson(request,Encoding.ASCII.GetBytes("{}"));
+                    using(var response=request.GetResponse())return failure;
+                }catch(WebException e){
+                    using(var response=e.Response as HttpWebResponse){
+                        if(response==null||response.StatusCode!=HttpStatusCode.Unauthorized)return failure;
+                    }
+                }catch{return failure;}
+            }
+            return 0;
+        }
+#endif
+        internal static ApiProblem ConnectionError(WebException error){
+            for(Exception cause=error.InnerException;cause!=null;cause=cause.InnerException){
+                var arg=cause as ArgumentException;
+                if(arg!=null&&arg.ParamName=="sslProtocolType")
+                    return new ApiProblem("无法初始化 TLS，请检查 .NET Framework 4.8 和系统安全协议设置。");
+            }
+            switch(error.Status){
+                case WebExceptionStatus.Timeout:case WebExceptionStatus.RequestCanceled:return Error(408);
+                case WebExceptionStatus.TrustFailure:case WebExceptionStatus.SecureChannelFailure:
+                    return new ApiProblem("HTTPS 验证失败，请检查服务地址、证书和系统时间。");
+                case WebExceptionStatus.NameResolutionFailure:return new ApiProblem("无法解析服务商域名，请检查地址和 DNS 设置。");
+                case WebExceptionStatus.ProxyNameResolutionFailure:return new ApiProblem("无法解析系统代理地址，请检查 Windows 代理设置。");
+                case WebExceptionStatus.ConnectFailure:return new ApiProblem("连接未建立，请检查网络、系统代理和服务地址。");
+                case WebExceptionStatus.SendFailure:case WebExceptionStatus.ReceiveFailure:case WebExceptionStatus.ConnectionClosed:
+                    return new ApiProblem("与 API 的连接已中断，请检查网络和系统代理后重试。");
+                default:return new ApiProblem("无法连接 API，请检查网络和服务地址。");
+            }
+        }
+        static Dictionary<string,object> Send(ApiProfile profile,string path,object body,int timeout){
+            profile.Validate(body!=null);
+            string endpoint=profile.Endpoint+path;
+#if CHECKS
+            if(FixturePort<1024||FixturePort>65535)throw new ApiProblem("测试服务未启动。");
+            if(FixtureTimeout>0)timeout=Math.Min(FixtureTimeout,timeout);
+            endpoint="http://127.0.0.1:"+FixturePort+"/fixture/"+profile.Service+new Uri(endpoint).AbsolutePath;
+#endif
+            var request=NewRequest(endpoint,timeout);
+            request.Headers[HttpRequestHeader.Authorization]="Bearer "+profile.Secret;
             try{
                 using(var deadline=new Timer(_=>request.Abort(),null,timeout,Timeout.Infinite)){
-                    if(body!=null){
-                        var bytes=Assets.Utf8.GetBytes(new JavaScriptSerializer().Serialize(body));
-                        request.Method="POST";
-                        request.ContentType="application/json; charset=utf-8";
-                        request.ContentLength=bytes.Length;
-                        using(var s=request.GetRequestStream())s.Write(bytes,0,bytes.Length);
-                    }
+                    if(body!=null)PostJson(request,Assets.Utf8.GetBytes(new JavaScriptSerializer().Serialize(body)));
                     using(var response=(HttpWebResponse)request.GetResponse()){
                         if(response.StatusCode!=HttpStatusCode.OK)throw Error((int)response.StatusCode);
                         // Aggregators may include long descriptions in their model catalogs.
@@ -231,10 +282,7 @@ namespace DaDa {
                 using(var response=ex.Response as HttpWebResponse){
                     if(response!=null)throw Error((int)response.StatusCode);
                 }
-                if(ex.Status==WebExceptionStatus.Timeout||ex.Status==WebExceptionStatus.RequestCanceled)throw Error(408);
-                if(ex.Status==WebExceptionStatus.TrustFailure||ex.Status==WebExceptionStatus.SecureChannelFailure)
-                    throw new ApiProblem("HTTPS 验证失败，请检查服务地址和证书。");
-                throw new ApiProblem("无法连接 API，请检查网络和服务地址。");
+                throw ConnectionError(ex);
             }catch(ApiProblem){throw;}
              catch{throw new ApiProblem("接口没有返回有效的 JSON 数据，请检查服务地址。");}
         }

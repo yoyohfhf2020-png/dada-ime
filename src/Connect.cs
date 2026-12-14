@@ -47,7 +47,7 @@ namespace DaDa {
             Btn("Off").Click+=(o,e)=>SaveModel(true);
             Btn("Licenses").Click+=(o,e)=>{
                 try{
-                    string folder=Path.Combine(Assets.Folder,"licenses-2.4.0");
+                    string folder=Path.Combine(Assets.Folder,"licenses-2.4.1");
                     foreach(var name in Assembly.GetExecutingAssembly().GetManifestResourceNames().Where(n=>n.StartsWith("license.",StringComparison.Ordinal))){
                         string path=Path.Combine(folder,Path.GetFileName(name.Substring(8)));
                         if(!File.Exists(path))Assets.Create(path,Assets.Data(name));

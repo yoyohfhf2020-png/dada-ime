@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Net;
 using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
@@ -23,6 +24,14 @@ namespace DaDa {
             throw new Exception("Untrusted endpoint accepted");
         }
         void CheckApi(string qa,int port){
+            Require(ApiClient.ModernTlsDefaults,"target .NET Framework 4.8 and use Windows TLS defaults");
+            var tls=new WebException("raw diagnostics",new ArgumentException("private detail","sslProtocolType"),
+                WebExceptionStatus.ReceiveFailure,null);
+            var problem=ApiClient.ConnectionError(tls).Message;
+            Require(problem.Contains("TLS")&&!problem.Contains("private")&&!problem.Contains("raw"),"recognize legacy TLS initialization failure without exposing details");
+            Require(ApiClient.ConnectionError(new WebException("",WebExceptionStatus.NameResolutionFailure)).Message.Contains("DNS"),"identify DNS failure");
+            Require(ApiClient.ConnectionError(new WebException("",WebExceptionStatus.ProxyNameResolutionFailure)).Message.Contains("代理"),"identify proxy failure");
+            Require(ApiClient.ConnectionError(new WebException("",WebExceptionStatus.TrustFailure)).Message.Contains("证书"),"identify certificate failure");
             ApiClient.FixturePort=port;
             var custom=Provider.Find("custom");
             foreach(var url in new[]{"http://example.com/v1","file:///C:/example","https://user@example.com/v1",

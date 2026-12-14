@@ -24,11 +24,20 @@ Get-FileHash -Algorithm SHA256 -LiteralPath .\DaDa-Windows-x64.exe
 
 ## 测试
 
-发行程序支持独立自检。它会在临时目录生成测试文件并保留，不打开主窗口，不安装小狼毫，不接管输入法或快捷键。退出码 0 表示查词、简繁转换、内置安装包校验、万象词库解压、接入与撤销、界面加载通过。
+发行程序支持独立离线自检。它会在临时目录生成测试文件并保留，不打开主窗口，不安装小狼毫，不接管输入法或快捷键。退出码 0 表示目标框架和系统 TLS 默认设置、查词、简繁转换、内置安装包校验、万象词库解压、接入与撤销、界面加载通过。
 
 ```powershell
 $check = Start-Process -FilePath .\DaDa-Windows-x64.exe -ArgumentList '--self-test' -Wait -PassThru -WindowStyle Hidden
 $check.ExitCode
+```
+
+系统自带的 `csc.exe` 不会自动生成目标框架声明。请保留 `src/DaDa.cs` 中的 `TargetFramework(".NETFramework,Version=v4.8")`，让 Windows 按[当前系统策略选择 TLS 协议](https://learn.microsoft.com/en-us/dotnet/framework/network-programming/tls)。缺少声明时，即使电脑已安装 .NET 4.8，程序仍可能在 TLS 初始化时抛出参数错误。回环 HTTP 测试无法触发该问题。
+
+可选的 `--check-deepseek` 会用正式包的网络代码访问 [GET /models](https://api-docs.deepseek.com/zh-cn/api/list-models/) 和 [POST /chat/completions](https://api-docs.deepseek.com/zh-cn/api/create-chat-completion/)。此命令无须打开面板，不读取用户配置或密钥。POST 仅发送空对象 `{}`。两个端点均返回预期的未认证响应 HTTP 401 时退出码为 0。退出码 7 表示运行时 TLS 默认设置不符合预期，8 或 9 表示模型列表或对话接口未按预期响应。此检查仅验证连接，无法确认账户权限、余额或翻译结果。
+
+```powershell
+$network = Start-Process -FilePath .\DaDa-Windows-x64.exe -ArgumentList '--check-deepseek' -Wait -PassThru -WindowStyle Hidden
+$network.ExitCode
 ```
 
 完整测试额外需要 Python 3.10+ x64，仅使用标准库。测试会启动一个回环 HTTP 模拟服务，检查词典、OpenCC、Windows 转换、配置冲突保护、剪贴板时效、WPF 面板及模型接口。OpenCC 测试要求系统具备其所需的 Visual C++ x64 运行库。

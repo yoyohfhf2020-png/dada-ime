@@ -20,8 +20,11 @@ using Forms=System.Windows.Forms;
 [assembly: AssemblyTitle("达达DaDa")]
 [assembly: AssemblyProduct("达达DaDa")]
 [assembly: AssemblyDescription("达达DaDa · 本地输入与翻译")]
-[assembly: AssemblyVersion("2.4.0.0")]
-[assembly: AssemblyFileVersion("2.4.0.0")]
+// Framework's inbox csc does not add this attribute. Without it the runtime
+// applies legacy TLS compatibility switches even on Windows with .NET 4.8.
+[assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
+[assembly: AssemblyVersion("2.4.1.0")]
+[assembly: AssemblyFileVersion("2.4.1.0")]
 
 namespace DaDa {
     sealed partial class App {
@@ -68,8 +71,10 @@ namespace DaDa {
 #else
             if(args.Length==1&&args[0]=="--apply-da-icon")return KeyboardIcon.Set(true);
             if(args.Length==1&&args[0]=="--restore-weasel-icon")return KeyboardIcon.Set(false);
+            if(args.Length==1&&args[0]=="--check-deepseek")return ApiClient.CheckDeepSeekTransport();
             if(args.Length==1&&args[0]=="--self-test"){
                 try{
+                    if(!ApiClient.ModernTlsDefaults)return 7;
                     Assets.Folder=Path.Combine(Path.GetTempPath(),"DaDaIME-check-"+Guid.NewGuid().ToString("N"));
                     if(Engine.Run("translate-auto","你好",false).output!="Hello")return 2;
                     if(Engine.Run("t2s","網絡",false).output!="网络")return 3;
