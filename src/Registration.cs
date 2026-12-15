@@ -129,7 +129,7 @@ namespace DaDa {
                     Set(x86,Tip(lang),"IconIndex",0);
                 }
             }
-            Set(false,Startup,"DaDaIME",quoted+(version==Keyboard.PreviousVersion?" --tray":" --background"));
+            Set(false,Startup,"DaDaIME",quoted+(version=="2.5.0"?" --tray":" --background"));
             Set(false,Keyboard.MachineKey,"Package",Path.GetFileName(dir));
         }
         internal Dictionary<string,object> Snapshot(){
@@ -161,11 +161,11 @@ namespace DaDa {
             catch{Write(before);throw;}
         }
         internal static bool PreviousMatches(MachineSettings store,string dir,bool stock){
-            return Keyboard.SafeFolderName(Path.GetFileName(dir))&&
-                Path.GetFileName(dir).StartsWith(Keyboard.PreviousVersion+"-",StringComparison.Ordinal)&&
+            string version=Keyboard.PreviousVersion(dir);
+            return version!=null&&
                 store.Read(!stock,stock?Entry:OldEntry,"UninstallString")==null&&
                 store.Read(true,Startup,"DaDaIME")==null&&
-                MatchesKeyboard(store,dir)&&new Registration(store,dir,stock,Keyboard.PreviousVersion).Matches();
+                MatchesKeyboard(store,dir)&&new Registration(store,dir,stock,version).Matches();
         }
     }
 }

@@ -132,7 +132,7 @@ namespace DaDa {
                     break;
                 case ImeState.Update:
                     title="升级达达至 "+Keyboard.Version;action="升级达达";
-                    detail="任务栏只保留一个 DA。左键切换中英文，右键打开主面板。关闭窗口后，打字、翻译和快捷键继续可用。现有词库和设置会保留。";
+                    detail="修复右键 DA 仍显示旧菜单的问题。左键切换中英文，右键直接打开达达主面板。输入法设置从主面板进入，现有词库和设置会保留。";
                     break;
                 case ImeState.Incomplete:
                     title="需要确认现有键盘";action="查看升级说明";
@@ -214,8 +214,10 @@ namespace DaDa {
                     await Task.Run(()=>Weasel.Preflight(root));
                     string old=ime==ImeState.Update?Keyboard.Previous():null;
                     if(ime==ImeState.Update&&old==null)throw new IOException("请重新检测现有版本。");
+                    string from=Keyboard.PreviousVersion(old);
                     string change=ime==ImeState.Update?
-                        "将达达 "+Keyboard.PreviousVersion+" 更新至 "+Keyboard.Version+"，合并输入状态和面板图标。":
+                        (from==Keyboard.Version?"更新达达 "+from+" 预览版，修复旧菜单关闭后的面板焦点。":
+                        "将达达 "+from+" 更新至 "+Keyboard.Version+"，修复旧窗口的 DA 右键菜单。"):
                         ime==ImeState.Migrate?
                         "将现有 0.17.4 输入服务、键盘图标和开始菜单整合到达达。卸载时可恢复之前的安装。":
                         "为这台电脑添加达达中文键盘和万象拼音。";

@@ -9,6 +9,7 @@ import ctypes as c
 from ctypes import wintypes as w
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -30,6 +31,34 @@ def probe(work, arch, boost):
             HERE / "tsf_probe.cpp", "/Fe:" + str(exe), "/link", "ole32.lib", "oleaut32.lib", "uuid.lib",
             "user32.lib", "atls.lib", "advapi32.lib", cwd=cc.out, env=cc.env)
     return exe
+
+
+def legacy_menus(work, src, boost):
+    # Compile only the menu resources from the pinned distribution. No stock
+    # DLL, registry edits, real user process subscriptions or key events.
+    text = (src / "WeaselTSF/WeaselTSF.rc").read_text(encoding="utf-16")
+    menus = re.findall(r"^IDR_MENU_POPUP(?:_HAN[ST])? MENU\b.*?^END\b", text, re.M | re.S)
+    assert len(menus) == 3
+    defines = (src / "include/resource.h").read_text(encoding="utf-8-sig")
+    header = "\n".join(line for line in defines.splitlines()
+                       if line.startswith(("#define IDR_MENU_POPUP", "#define ID_WEASELTRAY_")))
+    binaries = []
+    for arch in ("x64", "x86"):
+        cc = Compiler(arch, work / "menus", boost)
+        exe = cc.out / "Menus.exe"
+        resource = cc.out / "fixture.rc"
+        resource.write_text(header + "\n" + "\n".join(menus) + "\n", encoding="utf-16")
+        checked(cc.rc, "/nologo", "/fo", "fixture.res", "fixture.rc", cwd=cc.out, env=cc.env)
+        checked(cc.cl, "/nologo", "/utf-8", "/std:c++17", "/EHsc", "/O2", "/MT",
+                "/DUNICODE", "/D_UNICODE", HERE / "legacy_menu_probe.cpp",
+                "/Fe:" + str(exe), "/link", "fixture.res", "user32.lib", cwd=cc.out, env=cc.env)
+        binaries.append(exe)
+    for child in binaries:
+        print("Testing legacy client", child.parent.name, flush=True)
+        result = subprocess.run([binaries[0], child], cwd=work, timeout=35, stdout=subprocess.PIPE,
+                                creationflags=subprocess.CREATE_NO_WINDOW)
+        print(result.stdout.decode("utf-8", "replace").strip())
+        result.check_returncode()
 
 
 def isolate(src):
@@ -64,9 +93,10 @@ def run(work, cache, native, fixture):
     with zipfile.ZipFile(dependency(WEASEL, cache, work)) as archive:
         archive.extractall(work)
     src = work / ("weasel-" + COMMIT)
+    boost = native / "boost_1_84_0"
+    legacy_menus(work, src, boost)
     customize(src)
     tag = isolate(src)
-    boost = native / "boost_1_84_0"
     probes = []
     for arch in ("x64", "x86"):
         probes.append(probe(work, arch, boost))

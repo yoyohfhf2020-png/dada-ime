@@ -40,18 +40,20 @@ namespace DaDa {
                 Write(true,Registration.Rime,"WeaselRoot",Keyboard.Stock);
             }
         }
-        static void CheckVersionUpdate(string root,bool stock){
+        static void CheckVersionUpdate(string root,bool stock,string version){
             var machine=new ModelStore();
-            string first=Path.Combine(root,"2.5.0-1234567890abcdee");
-            string next=Path.Combine(root,"2.5.1-1234567890abcdef");
+            string first=Path.Combine(root,version+"-1234567890abcdee");
+            string next=Path.Combine(root,Keyboard.Version+"-1234567890abcdef");
             if(stock)machine.Stock();
             machine.Write(false,Registration.Startup,"OtherIME","kept");
-            var prior=new Registration(machine,first,stock,Keyboard.PreviousVersion);
+            var prior=new Registration(machine,first,stock,version);
             var before=prior.Snapshot();
             string original=machine.State();
             if(!stock)machine.SeedKeyboard(first);
             prior.Apply(prior.Desired(),()=>{});
-            Require(Registration.PreviousMatches(machine,first,stock),"identify official 2.5.0 registration, migrated="+stock);
+            Require(Registration.PreviousMatches(machine,first,stock)&&Keyboard.PreviousVersion(first)==version&&
+                (string)machine.Read(false,Registration.Startup,"DaDaIME")=="\""+Path.Combine(first,Keyboard.Client)+"\" "+
+                (version=="2.5.0"?"--tray":"--background"),"identify official "+version+" registration, migrated="+stock);
             machine.Write(true,Registration.InProc,"","custom.dll");
             Require(!Registration.PreviousMatches(machine,first,stock),"refuse to replace modified keyboard, migrated="+stock);
             machine.Write(true,Registration.InProc,"",Registration.NewTip(first,true));
@@ -69,9 +71,9 @@ namespace DaDa {
                 try{upgrade.Apply(upgrade.Desired(),()=>{machine.failAt=-1;throw new IOException("readback");});}
                 catch(IOException){}
                 machine.failAt=-1;
-                if(machine.State()!=old)throw new Exception("2.5.0 rollback failed");
+                if(machine.State()!=old)throw new Exception(version+" rollback failed");
             }
-            Require(machine.State()==old,"2.5.0 survives failed upgrade writes, migrated="+stock);
+            Require(machine.State()==old,version+" survives failed upgrade writes, migrated="+stock);
             upgrade.Apply(upgrade.Desired(),()=>{});
             Require(remove.Matches()&&Registration.MatchesKeyboard(machine,next)&&
                 (string)machine.Read(false,Registration.Startup,"DaDaIME")=="\""+Path.Combine(next,Keyboard.Client)+"\" --background"&&
@@ -90,11 +92,15 @@ namespace DaDa {
                     }
                 }
             });
-            Require(machine.State()==original,"restore pre-2.5.0 state on uninstall, migrated="+stock);
+            Require(machine.State()==original,"restore state before "+version+" on uninstall, migrated="+stock);
         }
         static void CheckSetup(string qa){
-            CheckVersionUpdate(qa,true);
-            CheckVersionUpdate(qa,false);
+            foreach(string version in new[]{"2.5.0","2.5.1"}){
+                CheckVersionUpdate(qa,true,version);
+                CheckVersionUpdate(qa,false,version);
+            }
+            Require(Keyboard.PreviousVersion(null)==null&&Keyboard.PreviousVersion("2.5.9-1234567890abcdef")==null&&
+                Keyboard.PreviousVersion("2.5.1-backup")==null,"reject unsupported or malformed previous versions");
             Require(Setup.Failure(412).Contains("32 位键盘")&&Setup.Failure(511).Contains("64 位键盘")&&
                 Setup.Failure(712).Contains("712")&&Setup.Failure(11).Contains("权限"),
                 "privacy-safe installer stage and reason");

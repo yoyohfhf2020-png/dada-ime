@@ -1,12 +1,43 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 
 namespace DaDa {
     sealed partial class App {
+        // Legacy notifications are navigation requests only. The allowlist
+        // must never be used to invoke actions or pass arbitrary arguments.
+        static readonly Dictionary<string,string> LegacyChoices=new Dictionary<string,string>{
+            {"--legacy-dictionary","ToolDictionary"},{"--legacy-deploy","ToolDeploy"},
+            {"--legacy-sync","ToolSync"},{"--legacy-update","ToolUpdate"},{"--legacy-exit","Quit"}
+        };
+        static string LegacyChoice(string[] args){
+            return args.Length==1&&LegacyChoices.ContainsKey(args[0])?args[0]:null;
+        }
+        void BindLegacyChoices(Application app){
+            foreach(string choice in LegacyChoices.Keys){
+                var signal=new EventWaitHandle(false,EventResetMode.AutoReset,Instance+".Open"+choice);
+                var listener=ThreadPool.RegisterWaitForSingleObject(signal,(o,t)=>
+                    win.Dispatcher.BeginInvoke(new Action(()=>{ShowMain();FocusLegacyChoice(choice);})),null,-1,false);
+                app.Exit+=(o,e)=>{listener.Unregister(null);signal.Dispose();};
+            }
+        }
+        void FocusLegacyChoice(string choice){
+            string target;
+            if(installing||!HasKeyboard||!LegacyChoices.TryGetValue(choice,out target))return;
+            if(target=="Quit")Options(true);
+            else{
+                OpenTools();
+                ToolMessage("已定位「"+Btn(target).Content+"」。请点击按钮继续。重新打开原应用即可刷新旧菜单。");
+            }
+            win.UpdateLayout();
+            Btn(target).BringIntoView();
+            Btn(target).Focus();
+        }
         static readonly string[] ToolActions={"ToolOptions","ToolDictionary","ToolDeploy","ToolSync","ToolRestart","ToolSettings","ToolsBack"};
         bool HasKeyboard {
             get{return ime==ImeState.Ready||ime==ImeState.Available||ime==ImeState.Pending||

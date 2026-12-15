@@ -78,6 +78,12 @@ def check(folder):
                 assert "--panel".encode("utf-16-le") in data
                 assert "DaDa.Input.Desktop.2.Open".encode("utf-16-le") in data
                 assert "--ime-tools".encode("utf-16-le") not in data
+                for target in ("dictionary", "deploy", "sync", "update", "exit"):
+                    assert ("--legacy-" + target).encode("utf-16-le") in data
+                assert b"RmGetList" in data and b"RmShutdown" not in data and b"RmRestart" not in data
+                assert b"SetWinEventHook" in data and b"UnhookWinEvent" in data
+                assert b"SetWindowsHookEx" not in data
+                print("PASS scoped legacy menu compatibility and fixed navigation targets")
             if name == "DaDa.exe":
                 assert b"NotifyIcon" not in data and b"ContextMenuStrip" not in data
                 assert b"System.Windows.Forms" not in data

@@ -61,7 +61,7 @@ foreach ($name in 'DaDaInput.exe','DaDaTools.exe','DaDaTip32.dll','DaDaTip64.dll
     $bytes = [IO.File]::ReadAllBytes($inputFile.FullName)
     $machine = [BitConverter]::ToUInt16($bytes,[BitConverter]::ToInt32($bytes,60)+4)
     $expected = if ($name -eq 'DaDaTip32.dll') { 0x14C } else { 0x8664 }
-    if ($machine -ne $expected -or $inputFile.VersionInfo.FileVersion -ne '2.5.1.0') { throw "原生组件版本或架构错误 $name" }
+    if ($machine -ne $expected -or $inputFile.VersionInfo.FileVersion -ne '2.5.2.0') { throw "原生组件版本或架构错误 $name" }
     if ([Text.Encoding]::ASCII.GetString($bytes) -match 'FixtureButton|DaDaFixture' -or
         [Text.Encoding]::Unicode.GetString($bytes) -match 'DaDaFixture') { throw "禁止打包隔离测试组件 $name" }
     if ([Text.Encoding]::ASCII.GetString($bytes) -match '(?i)[a-z]:[\\/]Users[\\/]' -or

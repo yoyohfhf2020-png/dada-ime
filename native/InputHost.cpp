@@ -1,4 +1,4 @@
-// DaDa 2.5.1, 2026-12-15. Based on WeaselServer 0.17.4 (GPL-3.0).
+// DaDa 2.5.2, 2026-12-15. Based on WeaselServer 0.17.4 (GPL-3.0).
 // The TSF language button is the only icon. Settings live in the WPF panel.
 #include "stdafx.h"
 #include <resource.h>
@@ -8,13 +8,30 @@
 #include <WeaselUtility.h>
 #include <ShellScalingApi.h>
 #include <shellapi.h>
+#include "LegacyMenu.h"
 #pragma comment(lib, "Shcore.lib")
 
 CAppModule _Module;
 
-static bool open_panel() {
+// Only the registered host handles old menus. Test deployments and copies
+// running outside the installed package must not observe the desktop.
+static bool is_installed_host() {
+  wchar_t path[MAX_PATH] = {}, package[64] = {};
+  DWORD size = sizeof(package);
+  const auto count = GetModuleFileNameW(nullptr, path, MAX_PATH);
+  if (!count || count >= MAX_PATH ||
+      RegGetValueW(HKEY_LOCAL_MACHINE, L"SOFTWARE\\DaDaIME", L"Package",
+                   RRF_RT_REG_SZ, nullptr, package, &size) != ERROR_SUCCESS)
+    return false;
+  const auto dir = fs::path(path).parent_path();
+  return dir.filename() == package && dir.parent_path().filename() == L"DaDaIME";
+}
+
+static bool open_command(const wchar_t* choice) {
   // Opening a running panel needs no second process or notification icon.
-  HANDLE wake = OpenEventW(EVENT_MODIFY_STATE, FALSE, L"Local\\DaDa.Input.Desktop.2.Open");
+  std::wstring signal = L"Local\\DaDa.Input.Desktop.2.Open";
+  if (choice) signal += choice;
+  HANDLE wake = OpenEventW(EVENT_MODIFY_STATE, FALSE, signal.c_str());
   if (wake) {
     BOOL sent = SetEvent(wake);
     CloseHandle(wake);
@@ -26,8 +43,11 @@ static bool open_panel() {
     return false;
   auto dir = fs::path(path).parent_path();
   return reinterpret_cast<INT_PTR>(ShellExecuteW(
-      nullptr, L"open", (dir / "DaDa.exe").c_str(), L"--panel", dir.c_str(), SW_SHOWNORMAL)) > 32;
+      nullptr, L"open", (dir / "DaDa.exe").c_str(), choice ? choice : L"--panel",
+      dir.c_str(), SW_SHOWNORMAL)) > 32;
 }
+
+static bool open_panel() { return open_command(nullptr); }
 
 static int run_service(const wchar_t* command) {
   if (!wcscmp(command, L"/status")) {
@@ -53,16 +73,20 @@ static int run_service(const wchar_t* command) {
   RimeWithWeaselHandler handler(&ui);
   weasel::Server server;
   server.SetRequestHandler(&handler);
-  // Already running applications may still send 2.5.0 and older commands.
-  // Never run a settings action directly from the language bar.
-  for (UINT cmd : {ID_DADA_PANEL, ID_WEASELTRAY_SETTINGS,
-                   ID_WEASELTRAY_DICT_MANAGEMENT, ID_WEASELTRAY_DEPLOY,
-                   ID_WEASELTRAY_SYNC, ID_WEASELTRAY_CHECKUPDATE, ID_WEASELTRAY_QUIT})
-    server.AddMenuHandler(cmd, open_panel);
+  server.AddMenuHandler(ID_DADA_PANEL, open_panel);
+  server.AddMenuHandler(ID_WEASELTRAY_SETTINGS, open_panel);  // 2.5.0 right click
+  // If an older window already had a menu open, route its selection to the
+  // matching control. Never execute actions (including sync) across IPC.
+  server.AddMenuHandler(ID_WEASELTRAY_DICT_MANAGEMENT, [] { return open_command(L"--legacy-dictionary"); });
+  server.AddMenuHandler(ID_WEASELTRAY_DEPLOY, [] { return open_command(L"--legacy-deploy"); });
+  server.AddMenuHandler(ID_WEASELTRAY_SYNC, [] { return open_command(L"--legacy-sync"); });
+  server.AddMenuHandler(ID_WEASELTRAY_CHECKUPDATE, [] { return open_command(L"--legacy-update"); });
+  server.AddMenuHandler(ID_WEASELTRAY_QUIT, [] { return open_command(L"--legacy-exit"); });
   if (!server.Start())
     return 1;
   ui.Create(server.GetHWnd());
   handler.Initialize();
+  legacy_menu::Bridge legacy(is_installed_host(), open_panel);
   int result = server.Run();
   handler.Finalize();
   ui.Destroy();

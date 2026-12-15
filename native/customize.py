@@ -1,6 +1,6 @@
 """Source changes against the pinned Weasel 0.17.4 release, before compilation.
 
-DaDa 2.5.1, 2026-12-15. These adaptations and the resulting native components
+DaDa 2.5.2, 2026-12-15. These adaptations and the resulting native components
 are distributed under GPL-3.0. No installed binary or system DLL is edited.
 """
 from pathlib import Path
@@ -8,7 +8,7 @@ import shutil
 
 
 HERE = Path(__file__).resolve().parent
-VERSION = "2.5.1"
+VERSION = "2.5.2"
 
 
 def splice(text, start, end, replacement=""):
@@ -161,6 +161,7 @@ def customize(root):
     tsf, tools = root / "WeaselTSF", root / "WeaselDeployer"
     shutil.copyfile(HERE.parent / "assets/DA.ico", root / "resource/DA.ico")
     shutil.copyfile(HERE / "InputHost.cpp", root / "WeaselServer/InputHost.cpp")
+    shutil.copyfile(HERE / "LegacyMenu.h", root / "WeaselServer/LegacyMenu.h")
     edit(root / "include/resource.h", lambda text: text + "\n#define ID_DADA_PANEL 40100\n")
     edit(root / "include/WeaselConstants.h", lambda text: text.replace('"Weasel"', '"DaDa"'))
     edit(root / "include/WeaselUtility.h",

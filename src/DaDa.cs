@@ -27,8 +27,8 @@ using ShortcutClipboard=DaDa.Native;
 // Framework's inbox csc does not add this attribute. Without it the runtime
 // applies legacy TLS compatibility switches even on Windows with .NET 4.8.
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
-[assembly: AssemblyVersion("2.5.1.0")]
-[assembly: AssemblyFileVersion("2.5.1.0")]
+[assembly: AssemblyVersion("2.5.2.0")]
+[assembly: AssemblyFileVersion("2.5.2.1")]
 
 namespace DaDa {
     sealed partial class App {
@@ -105,22 +105,24 @@ namespace DaDa {
             }
             Native.SetCurrentProcessExplicitAppUserModelID(Identifier);
             // Older keyboard clients can still be loaded in open applications.
-            // Both old and new foreground commands always open the main page.
+            // A normal right click always opens the main page. A selection
+            // from an already-open legacy menu only focuses its own control.
             bool background=BackgroundRequest(args);
+            string choice=LegacyChoice(args);
             bool installed=args.Contains("--installed")||args.Contains("--upgraded");
             if(Setup.Administrator())return MainError("请用普通方式启动达达。安装和卸载时会单独请求管理员权限。");
             if(!Keyboard.IsInstalledCopy()&&Keyboard.Installed()!=null){
-                try{Keyboard.Run(Keyboard.Installed(),Keyboard.Client,background?"--background":"--panel").Dispose();return 0;}
+                try{Keyboard.Run(Keyboard.Installed(),Keyboard.Client,background?"--background":choice??"--panel").Dispose();return 0;}
                 catch{return MainError("无法打开已安装的达达，请检查安装目录。");}
             }
             if(!background&&!installed&&args.Length==0){
-                // A 2.5.0 panel would consume the single-instance signal and
+                // A previous panel would consume the single-instance signal and
                 // hide the upgrade. Only an idle, verified copy can hand off.
                 try{
                     var previous=Keyboard.Previous();
                     if(previous!=null&&Keyboard.Active(previous,Keyboard.Client)&&
                        Setup.Inspect()==ImeState.Update&&!Setup.ClosePanel()){
-                        return MainError("旧版达达有未完成的操作或文字。请先保存内容，在「接入与设置」中退出面板，再打开新版。");
+                        return MainError("旧版达达有未完成的操作或文字。请先保存内容，从旧版设置页底部退出后台或面板，再打开新版。");
                     }
                 }catch{return MainError("暂时无法确认旧版达达状态，请先保存内容并退出旧版面板。");}
             }
@@ -135,7 +137,7 @@ namespace DaDa {
             bool fresh;
             using(var guard=new Mutex(true,Instance,out fresh)){
                 if(!fresh){
-                    if(!background&&!Wake())return MainError("达达正在启动或旧版仍在运行。请稍后重试。若已打开旧版，请先保存文字并退出旧版达达。");
+                    if(!background&&!Wake(choice))return MainError("达达正在启动或旧版仍在运行。请稍后重试。若已打开旧版，请先保存文字并退出旧版达达。");
                     return 0;
                 }
                 using(var wake=new EventWaitHandle(false,EventResetMode.AutoReset,Instance+".Open"))
@@ -149,7 +151,9 @@ namespace DaDa {
                     var listener=ThreadPool.RegisterWaitForSingleObject(wake,(o,t)=>panel.win.Dispatcher.BeginInvoke(new Action(panel.ShowMain)),null,-1,false);
                     var exitListener=ThreadPool.RegisterWaitForSingleObject(remove,(o,t)=>panel.win.Dispatcher.BeginInvoke(new Action(panel.ExitForRemoval)),null,-1,false);
                     app.Exit+=(o,e)=>{listener.Unregister(null);exitListener.Unregister(null);panel.Cleanup();};
-                    panel.Start(background,PanelRequest(args));
+                    panel.BindLegacyChoices(app);
+                    panel.Start(background,PanelRequest(args)||choice!=null);
+                    if(choice!=null)panel.FocusLegacyChoice(choice);
                     if(installed){
                         if(args.Contains("--upgraded")&&panel.ime==ImeState.Ready)
                             panel.Txt("Hint").Text="已升级至 "+Keyboard.Version+"。左键 DA 切换中英文，右键打开主面板。";
@@ -171,14 +175,14 @@ namespace DaDa {
         static bool PanelRequest(string[] args){
             return args.Contains("--panel")||args.Contains("--ime-tools");
         }
-        static bool Wake(){
+        static bool Wake(string choice){
             for(int n=0;n<20;n++){
                 EventWaitHandle signal;
                 // Before 2.5.0 the .Open event only showed the old panel and
                 // silently swallowed the user's attempt to run an installer.
                 EventWaitHandle compatible;
                 if(EventWaitHandle.TryOpenExisting(Instance+".Remove",out compatible))using(compatible){
-                    if(EventWaitHandle.TryOpenExisting(Instance+".Open",out signal))using(signal)return signal.Set();
+                    if(EventWaitHandle.TryOpenExisting(Instance+".Open"+choice,out signal))using(signal)return signal.Set();
                 }
                 Thread.Sleep(50);
             }

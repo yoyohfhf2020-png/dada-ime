@@ -43,7 +43,7 @@ namespace DaDa {
             if(previous!=null){
                 try{
                     if(File.Exists(Path.Combine(previous,Backup))&&
-                       Registration.PreviousMatches(Machine,previous,PreviousWasStock())&&
+                       Registration.PreviousMatches(Machine,previous,PreviousWasStock(previous))&&
                        Keyboard.PreviousFiles(previous))return ImeState.Update;
                 }catch(IOException){}catch(UnauthorizedAccessException){}
                 return ImeState.Incomplete;
@@ -58,8 +58,9 @@ namespace DaDa {
             }catch(IOException){}
             return ImeState.Incomplete;
         }
-        static bool PreviousWasStock(){
-            return Object.Equals(Machine.Read(true,Registration.OldEntry,"DisplayVersion"),Keyboard.PreviousVersion);
+        static bool PreviousWasStock(string dir){
+            string version=Keyboard.PreviousVersion(dir);
+            return version!=null&&Object.Equals(Machine.Read(true,Registration.OldEntry,"DisplayVersion"),version);
         }
         static Dictionary<string,object> ReadBackup(string dir){
             Trusted(dir);
@@ -192,7 +193,7 @@ namespace DaDa {
             if(state==ImeState.Ready){Keyboard.Verify(Keyboard.Installed());return;}
             bool update=state==ImeState.Update;
             string previous=update?Keyboard.Previous():null;
-            bool stock=update?PreviousWasStock():state==ImeState.Migrate;
+            bool stock=update?PreviousWasStock(previous):state==ImeState.Migrate;
             if(update&&previous==null||!update&&!stock&&state!=ImeState.Missing)throw new InvalidDataException("存在其他安装。");
             Directory.CreateDirectory(Keyboard.Base);
             Trusted(Keyboard.Base);
@@ -209,7 +210,7 @@ namespace DaDa {
                 Trusted(dir);
                 var json=new JavaScriptSerializer().Serialize(before);
                 Assets.Create(Path.Combine(dir,Backup),Assets.Utf8.GetBytes(json));
-                if(Inspect()!=state||update&&(!Keyboard.Same(previous,Keyboard.Previous())||stock!=PreviousWasStock()))
+                if(Inspect()!=state||update&&(!Keyboard.Same(previous,Keyboard.Previous())||stock!=PreviousWasStock(previous)))
                     throw new IOException("安装环境已改变。");
                 stage=3;
                 if(stock)StockShortcuts(dir,false,undo,previous);

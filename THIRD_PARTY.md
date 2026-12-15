@@ -6,11 +6,11 @@
 
 ### 原生输入组件
 
-DaDa 2.5.1 在 2026-12-15 修改并重新编译了佛振和 Weasel 贡献者的 [Rime / Weasel 0.17.4](https://github.com/rime/weasel/releases/tag/0.17.4)。`DaDaTip32.dll`、`DaDaTip64.dll`、`DaDaInput.exe` 和 `DaDaTools.exe` 及其派生源码按 [GNU GPL v3](licenses/Weasel-0.17.4.txt) 提供。输入状态按钮左键切换中英文，右键通过输入服务唤起达达主面板。变更包括 DA 图标和名称、输入服务与工具入口、部署错误处理、键盘注册和服务恢复。去掉了服务和面板的独立托盘图标、原更新程序和额外方案下载入口。
+DaDa 2.5.2 在 2026-12-15 修改并重新编译了佛振和 Weasel 贡献者的 [Rime / Weasel 0.17.4](https://github.com/rime/weasel/releases/tag/0.17.4)。`DaDaTip32.dll`、`DaDaTip64.dll`、`DaDaInput.exe` 和 `DaDaTools.exe` 及其派生源码按 [GNU GPL v3](licenses/Weasel-0.17.4.txt) 提供。输入状态按钮左键切换中英文，右键通过输入服务唤起达达主面板。变更包括 DA 图标和名称、输入服务与工具入口、部署错误处理、键盘注册、服务恢复和旧窗口菜单兼容处理。去掉了服务和面板的独立托盘图标、原更新程序和额外方案下载入口。
 
-对应源码可免费获取。使用发布页的 `DaDa-Native-Source-2.5.1.zip` 或从下列固定版本还原。
+对应源码可免费获取。使用发布页的 `DaDa-Native-Source-2.5.2.zip` 或从下列固定版本还原。
 
-- [达达 v2.5.1 完整源码](https://github.com/yoyohfhf2020-png/dada-ime/archive/refs/tags/v2.5.1.zip) 包括 [native](native) 源码和修改脚本、[图标](assets/DA.ico)、[打包脚本](build.ps1)、[构建与测试步骤](docs/build.md)。
+- [达达 v2.5.2 完整源码](https://github.com/yoyohfhf2020-png/dada-ime/archive/refs/tags/v2.5.2.zip) 包括 [native](native) 源码和修改脚本、[图标](assets/DA.ico)、[打包脚本](build.ps1)、[构建与测试步骤](docs/build.md)。
 - [Weasel 对应提交](https://github.com/rime/weasel/tree/9cc96e20dc71b80876b12f689bb5863c76c2a7ed) 及其内含的 Windows Template Library 10.0（Microsoft Corporation、WTL Team，[MS-PL](licenses/WTL-MS-PL.txt)）。[Boost 1.84.0 源码](https://archives.boost.io/release/1.84.0/source/boost_1_84_0.7z)用于序列化、线程和头文件，[Boost Software License 1.0](licenses/Boost-1.84.0.txt)。
 - [librime 1.13.1 对应源码](https://github.com/rime/librime/tree/1c23358157934bd6e6d6981f0c0164f05393b497) 及 [Windows x64 开发包](https://github.com/rime/librime/releases/tag/1.13.1)，版权归 RIME Developers 所有，见 [BSD 许可](licenses/librime-1.13.1.txt)。
 - 从校验过的 Weasel 0.17.4 官方安装包原样提取 `rime.dll` 和 `data` 内的方案、词表、OpenCC 数据与主题预览。保留数据文件自带的署名和许可。对应数据的构建入口见 [Weasel build.bat](https://github.com/rime/weasel/blob/0.17.4/build.bat) 和 [plum](https://github.com/rime/plum/tree/cab9ed35289f2022b6888503750d2dfb1851dbe0)。达达安装时不会启动原安装程序。

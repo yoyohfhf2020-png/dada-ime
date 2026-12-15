@@ -214,9 +214,9 @@ namespace DaDa {
                 Shot(p.win,Path.Combine(qa,"migration.png"));
                 Require((string)p.Btn("Install").Content=="升级达达"&&p.Txt("InstallStatus").Text.Contains("保留现有词库"),"legacy keyboard migration");
                 p.RenderProfile(ImeState.Update);
-                Shot(p.win,Path.Combine(qa,"update-250.png"));
-                Require((string)p.Btn("Install").Content=="升级达达"&&p.Txt("InstallStatus").Text.Contains("只保留一个 DA")&&
-                    p.Txt("InstallTitle").Text.Contains(Keyboard.Version),"2.5.0 in-place update instructions");
+                Shot(p.win,Path.Combine(qa,"update.png"));
+                Require((string)p.Btn("Install").Content=="升级达达"&&p.Txt("InstallStatus").Text.Contains("右键直接打开达达主面板")&&
+                    p.Txt("InstallTitle").Text.Contains(Keyboard.Version),"2.5.x in-place update instructions");
                 p.RenderProfile(ImeState.InputUpdate);
                 Shot(p.win,Path.Combine(qa,"upgrade.png"));
                 Require((string)p.Btn("Install").Content=="更新输入规则"&&p.Txt("InstallStatus").Text.Contains("翻到下一页")&&
@@ -261,6 +261,24 @@ namespace DaDa {
                 p.ShowMain();
                 Require(p.Ui<Grid>("Body").IsVisible&&!p.Ui<Grid>("ToolsPage").IsVisible&&
                     p.Btn("Setup").IsVisible,"right click always returns from hidden input settings to main");
+                Require(LegacyChoice(new[]{"--legacy-unknown"})==null&&LegacyChoice(new[]{"--legacy-sync","extra"})==null&&
+                    LegacyChoice(new[]{"--panel"})==null,"only fixed legacy menu commands are recognized");
+                foreach(string name in new[]{"dictionary","deploy","sync","update","exit"}){
+                    p.ShowMain();
+                    string command=LegacyChoice(new[]{"--legacy-"+name});
+                    string id=name=="exit"?"Quit":"Tool"+Char.ToUpperInvariant(name[0])+name.Substring(1);
+                    bool executed=false;
+                    RoutedEventHandler check=(o,e)=>executed=true;
+                    p.Btn(id).Click+=check;
+                    p.FocusLegacyChoice(command);
+                    p.win.Dispatcher.Invoke(DispatcherPriority.ApplicationIdle,new Action(()=>{}));
+                    Require(LegacyChoices[command]==id&&p.Btn(id).IsVisible&&!executed&&!p.installing&&!p.quitting&&
+                        (id=="Quit"?p.Ui<Border>("Options").IsVisible:
+                        p.Ui<Grid>("ToolsPage").IsVisible&&p.Txt("RimeStatus").Text.Contains((string)p.Btn(id).Content)),
+                        "old menu focuses the matching button without executing "+name);
+                    p.Btn(id).Click-=check;
+                }
+                p.ShowMain();
                 p.Btn("Help").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 p.win.UpdateLayout();
                 p.win.Dispatcher.Invoke(DispatcherPriority.ApplicationIdle,new Action(()=>{}));

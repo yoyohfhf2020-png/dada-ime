@@ -1,4 +1,4 @@
-// DaDa 2.5.1. Shared resources for the input service and both TSF clients.
+// DaDa 2.5.2. Shared resources for the input service and both TSF clients.
 #pragma code_page(65001)
 #include <windows.h>
 #include "../include/resource.h"

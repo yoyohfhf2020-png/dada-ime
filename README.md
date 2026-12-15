@@ -2,7 +2,7 @@
 <h1 align="center">达达DaDa</h1>
 <p align="center">Windows 中文输入法 · 万象拼音 · 离线词典与可选 AI 翻译</p>
 <p align="center">
-  <a href="https://github.com/yoyohfhf2020-png/dada-ime/releases/latest/download/DaDa-Windows-x64.exe"><strong>⬇ 下载达达DaDa 2.5.1 · Windows x64 单图标版</strong></a>
+  <a href="https://github.com/yoyohfhf2020-png/dada-ime/releases/latest/download/DaDa-Windows-x64.exe"><strong>⬇ 下载达达DaDa 2.5.2 · Windows x64 单图标版</strong></a>
   &nbsp; · &nbsp; <a href="https://github.com/yoyohfhf2020-png/dada-ime/releases/latest">版本说明</a>
   &nbsp; · &nbsp; <a href="https://github.com/yoyohfhf2020-png/dada-ime/releases/latest/download/SHA256SUMS.txt">SHA-256 校验值</a>
 </p>
@@ -11,13 +11,15 @@
 
 <p align="center">
   <img src="docs/panel-2.5.1.png" width="47%" alt="达达主面板，顶部可进入输入法设置，底部可切换简繁和配置翻译与快捷键">
-  <img src="docs/tools-2.5.1.png" width="47%" alt="输入法设置提供简繁切换、用户词典、重新部署和输入服务管理">
+  <img src="docs/tools-2.5.2.png" width="47%" alt="输入法设置提供简繁切换、用户词典、重新部署和输入服务管理">
 </p>
 
-## 2.5.1 · 单图标操作
+## 2.5.2 · 修复旧窗口里的 DA 右键菜单
+
+升级前已经打开的浏览器、聊天软件等应用，有时会继续显示旧输入法菜单。新版能识别原版菜单并自动收起，右键 DA 直接回到达达主面板。管理词典、切换方案和重新部署请点「输入法设置」。
 
 - **新装**时点「安装达达」。程序会添加 Windows 键盘、开始菜单入口和登录启动项。输入法和翻译面板共用一个安装目录和卸载入口。
-- **从 [2.5.0](https://github.com/yoyohfhf2020-png/dada-ime/releases/tag/v2.5.0) 升级**时，先保存未完成的文字。双击新 EXE，点「升级达达」，原有词库、简繁偏好和翻译设置会保留。更早版本请先退出旧面板，详见[升级说明](docs/guide.md#安装或升级)。
+- **从 [2.5.1](https://github.com/yoyohfhf2020-png/dada-ime/releases/tag/v2.5.1) 或 [2.5.0](https://github.com/yoyohfhf2020-png/dada-ime/releases/tag/v2.5.0) 升级**时，先保存未完成的文字。双击新 EXE，点「升级达达」，原有词库、简繁偏好和翻译设置会保留。更早版本请先退出旧面板，详见[升级说明](docs/guide.md#安装或升级)。
 - **输入法设置**在主面板顶部。在这里选择方案和外观、管理词典、同步资料、重新部署或重启输入服务。切到其他键盘时，可从 Windows 开始菜单打开「达达DaDa」。
 
 达达的键盘组件从 [Rime / Weasel](https://github.com/rime/weasel/tree/0.17.4) 源码编译，内置 [万象拼音 Lite v18.4.0](https://github.com/amzxyz/rime-wanxiang/releases/tag/v18.4.0) 的七张中文词表和英文词表（amzxyz 等贡献者，[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）。安装、打字、离线查词和简繁转换无需联网。[第三方许可与对应源码](THIRD_PARTY.md)
@@ -52,7 +54,7 @@ API 默认关闭。各服务商的密钥和配置由当前 Windows 账户加密�
 2. 在记事本或聊天框按 **Win + 空格** 选择「达达DaDa」。按 **F4** 可以选择「达达DaDa · 万象拼音」「达达DaDa · 简体」或「达达DaDa · 繁體」。
 3. 试打 `kuajingdianshang` 选择「跨境电商」。输入 `nihao`，在「你好」还在候选框时按 **Ctrl + Y**，首位会出现 **Hello**。按空格确认英文，选第二项保留中文，再按一次 **Ctrl + Y** 取消英文候选。
 
-升级前已打开的应用可能还在使用旧键盘组件。重新打开该应用即可加载新版，Windows 仍显示缓存时可注销后登录。已有个人方案或主题会保留。遇到不兼容安装、个人补丁冲突或 F4 看不到万象拼音，请参阅[安装与升级说明](docs/guide.md#安装或升级)。
+如果个别应用仍显示旧菜单，先保存工作，再完全退出并重新打开该应用即可加载新版。详见[右键菜单排查](docs/guide.md#右键-da-还出现旧菜单)。已有个人方案或主题会保留。遇到不兼容安装、个人补丁冲突或 F4 看不到万象拼音，请参阅[安装与升级说明](docs/guide.md#安装或升级)。
 
 ## 翻译面板
 
