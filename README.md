@@ -1,19 +1,26 @@
 <p align="center"><img src="assets/DA.png" alt="达达DaDa 蓝白 DA 图标" width="84"></p>
 <h1 align="center">达达DaDa</h1>
-<p align="center">基于小狼毫（Rime / Weasel）的 Windows AI 输入法</p>
+<p align="center">Windows 中文输入法 · 万象拼音 · 离线词典与可选 AI 翻译</p>
 <p align="center">
-  <a href="https://github.com/yoyohfhf2020-png/dada-ime/releases/latest/download/DaDa-Windows-x64.exe"><strong>⬇ 下载达达DaDa 2.4.2 · Windows x64 离线安装包</strong></a>
+  <a href="https://github.com/yoyohfhf2020-png/dada-ime/releases/latest/download/DaDa-Windows-x64.exe"><strong>⬇ 下载达达DaDa 2.5.0 · Windows x64 统一安装版</strong></a>
   &nbsp; · &nbsp; <a href="https://github.com/yoyohfhf2020-png/dada-ime/releases/latest">版本说明</a>
   &nbsp; · &nbsp; <a href="https://github.com/yoyohfhf2020-png/dada-ime/releases/latest/download/SHA256SUMS.txt">SHA-256 校验值</a>
 </p>
 
-**一个 EXE 就能安装 Windows 输入法。** 内置[小狼毫 0.17.4](https://github.com/rime/weasel/tree/0.17.4)（[源码与构建说明](THIRD_PARTY.md)）和 [amzxyz 等贡献者的万象拼音 Lite v18.4.0 词库](https://github.com/amzxyz/rime-wanxiang/releases/tag/v18.4.0)（七张中文词表和英文词表，[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）。安装、打字、离线查词和简繁转换无需联网。
+**下载一个 EXE，安装后按 Win + 空格选择「达达DaDa」。** 键盘、面板和输入状态都使用蓝白 DA。右键点击任务栏的输入状态图标，直接打开「输入法工具」。左键切换中文和英文。
 
-## 2.4.2 · 每行 7 个候选，恢复小狼毫标点候选
+<p align="center">
+  <img src="docs/setup-2.5.0.png" width="47%" alt="离线安装达达输入法">
+  <img src="docs/tools-2.5.0.png" width="47%" alt="输入法工具提供简繁切换、用户词典、重新部署和输入服务管理">
+</p>
 
-输入 `ni`，用数字 **1 到 7** 选词，按 `-` 上一页、`=` 下一页。按 `/` 后用空格选半角斜杠，连按两次 `/` 再按空格选顿号。
+## 2.5.0 · 统一安装和管理
 
-从 2.2.0 至 2.4.1 升级时，先从托盘退出旧版。运行 2.4.2 后点 **更新输入规则**，等待小狼毫重新部署。用户词库、简繁偏好和翻译 API 配置会保留。按键示例见[中文输入](#中文输入)。
+- **新装**时点「安装达达」。程序会添加 Windows 键盘、开始菜单入口和登录启动项。输入法和翻译面板共用一个安装目录和卸载入口。
+- **从旧版升级**时，先保存面板里的文字，从托盘退出旧版达达。双击新 EXE，点「升级达达」。支持迁移默认路径下的官方小狼毫 0.17.4，保留原程序用于卸载回退，保留现有词库、简繁偏好和翻译设置。旧版仍可在[历史版本](https://github.com/yoyohfhf2020-png/dada-ime/releases)下载。
+- **输入法工具**也能从面板顶部或 DA 托盘菜单进入。在这里切换简繁、选择方案和外观、管理词典、同步资料、重新部署、重启输入服务或打开相关文件夹。
+
+达达的键盘组件从 [Rime / Weasel](https://github.com/rime/weasel/tree/0.17.4) 源码编译，内置 [万象拼音 Lite v18.4.0](https://github.com/amzxyz/rime-wanxiang/releases/tag/v18.4.0) 的七张中文词表和英文词表（amzxyz 等贡献者，[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）。安装、打字、离线查词和简繁转换无需联网。[第三方许可与对应源码](THIRD_PARTY.md)
 
 ## 翻译 API
 
@@ -37,26 +44,19 @@ API 默认关闭。各服务商的密钥和配置由当前 Windows 账户加密�
 | 输入符号 | 默认中文模式下，单独按 `/ = * # @ ~` 会显示标点候选，半角排第一。按 `+`、`-` 直接输入半角。要在词后输入 `-` 或 `=`，先确认选词。 |
 | 切换打字简繁 | 点面板右下角的简繁按钮，或在「接入与设置」、DA 托盘右键菜单、**F4** 菜单中切换。下一次输入 `wangluo` 即可选「网络」或「網絡」。 |
 
-<p align="center">
-  <img src="docs/setup-2.4.2.png" width="47%" alt="首次启动显示离线安装入口、七个横排候选和翻页按键">
-  <img src="docs/panel-2.3.0.png" width="47%" alt="达达面板右下角的简繁输入切换按钮">
-</p>
-
 ## 下载后怎么用
 
-适用于 Windows 10 / 11 x64，需要 .NET Framework 4.8。程序未签名，请核对下载来源和 SHA-256。建议将 EXE 放在固定位置。**升级时先右键托盘 DA 图标退出旧版**，再双击新版。
+支持 Windows 10 / 11 x64 和 .NET Framework 4.8。程序尚未签名，请核对下载来源和 SHA-256。用普通方式启动，只在 Windows 提示时授权安装。
 
-1. 首次打开点 **安装输入法**。核对提示，在 Windows 授权窗口允许运行内置的 `weasel-0.17.4.0-installer.exe`。已有小狼毫请点「启用达达方案」。从 2.1.0 升级点「添加万象拼音」。提示「更新输入规则」时，点该按钮完成升级。首次编译词库可能需要几分钟。
-2. 显示「输入法已就绪」后，在记事本或聊天框中按 **Win + 空格** 选择 **小狼毫** 或已改名的 **达达DaDa**。按 **F4** 可以选择「达达DaDa · 万象拼音」「达达DaDa · 简体」或「达达DaDa · 繁體」。
+1. 安装时核对文件名 `DaDa-Windows-x64.exe`。首次编译万象词库可能需要几分钟。出现「输入法已就绪」后，可从开始菜单打开达达。
+2. 在记事本或聊天框按 **Win + 空格** 选择「达达DaDa」。按 **F4** 可以选择「达达DaDa · 万象拼音」「达达DaDa · 简体」或「达达DaDa · 繁體」。
 3. 试打 `kuajingdianshang` 选择「跨境电商」。输入 `nihao`，在「你好」还在候选框时按 **Ctrl + Y**，首位会出现 **Hello**。按空格确认英文，选第二项保留中文，再按一次 **Ctrl + Y** 取消英文候选。
 
-程序、托盘和达达方案使用蓝白 DA 图标。需要更改 **Win + 空格** 列表的图标时，请到「接入与设置」选择「在 Win + 空格中使用 DA 图标」。这项可选设置需要管理员授权，影响本机所有账户的简体中文小狼毫，可以恢复。安装包会保留现有的 Windows 键盘名称。
-
-已有配置会保留非空的主题和方案列表。如果 F4 看不到万象拼音，请到小狼毫「输入法设定」勾选该方案，重新部署。个人拼音补丁冲突时会停止操作，详见[配置兼容说明](docs/guide.md#已有-rime-配置)。
+升级前已打开的应用可能还在使用旧键盘组件。重新打开该应用即可加载新版，Windows 仍显示缓存时可注销后登录。已有个人方案或主题会保留。遇到不兼容安装、个人补丁冲突或 F4 看不到万象拼音，请参阅[安装与升级说明](docs/guide.md#安装或升级)。
 
 ## 翻译面板
 
-点「先用翻译面板」可以跳过安装，之后仍可点窗口上方的「安装输入法」。安装完成后，离线拼音和词典候选可在退出面板程序后继续使用。
+点「先用翻译面板」可以跳过安装，之后仍可从窗口上方安装或升级。安装完成后，离线拼音和词典候选可在退出面板程序后继续使用。
 
 | 想做什么 | 操作 |
 | --- | --- |
@@ -79,10 +79,10 @@ API 默认关闭。各服务商的密钥和配置由当前 Windows 账户加密�
 
 ## 透明度和开发
 
-达达不保存翻译历史。AI 默认关闭。输入法仅在明确按下候选快捷键时提交所选短语，日常拼音和用户词库由小狼毫管理。发行包不含个人输入记录、用户词库、API 密钥或模型权重。多服务商配置和自定义接口的交互参考了 [FluentRead](https://github.com/FluentRead/FluentRead#installation)，在达达中独立实现。
+达达不保存翻译历史。AI 默认关闭。输入法仅在明确按下候选快捷键时提交所选短语，日常拼音和用户词库由本机 Rime 引擎管理。发行包不含个人输入记录、用户词库、API 密钥或模型权重。多服务商配置和自定义接口的交互参考了 [FluentRead](https://github.com/FluentRead/FluentRead#installation)，在达达中独立实现。
 
 - [查看数据流、配置位置、撤销接入和常见问题](docs/guide.md)
 - [从源码构建和测试](docs/build.md)
 - [报告问题](https://github.com/yoyohfhf2020-png/dada-ime/issues)时请用虚构的示例文字，不要上传真实剪贴板内容或个人配置。
 
-达达自有代码使用 [MIT 许可](LICENSE)。小狼毫、万象词库、OpenCC 等第三方组件各自遵循[上游许可](THIRD_PARTY.md)。感谢 [Rime](https://rime.im/)、[万象拼音](https://github.com/amzxyz/rime-wanxiang) 和 [OpenCC](https://github.com/BYVoid/OpenCC) 社区。
+达达面板使用 [MIT 许可](LICENSE)。从 Weasel 派生的输入组件使用 [GPL v3](licenses/Weasel-0.17.4.txt)，其余组件各自遵循[上游许可](THIRD_PARTY.md)。感谢 [Rime](https://rime.im/)、[万象拼音](https://github.com/amzxyz/rime-wanxiang) 和 [OpenCC](https://github.com/BYVoid/OpenCC) 社区。

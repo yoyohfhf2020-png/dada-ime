@@ -135,7 +135,7 @@
                     <TextBlock Foreground="#63728A" FontSize="12" Margin="0,2,0,0" Text="从下一个词起生效，也可按 F4 切换"/>
                   </StackPanel>
                 </DockPanel>
-                <Button Name="SystemIcon" Content="设置 Win + 空格图标" HorizontalAlignment="Left" Margin="-7,5,0,0" Padding="7,4" Foreground="#1851D8" Visibility="Collapsed"/>
+                <Button Name="ToolsOpen" Content="输入法工具    ›" HorizontalAlignment="Left" Margin="-7,5,0,0" Padding="7,4" Foreground="#1851D8" Visibility="Collapsed"/>
               </StackPanel>
             </Border>
             <Border Margin="0,10,0,0" Padding="14,10" CornerRadius="12" BorderBrush="#D6E3FF" BorderThickness="1">
@@ -172,7 +172,7 @@
             <TextBlock Name="Keys" TextWrapping="Wrap" Foreground="#465B78" Margin="2,9,0,2" LineHeight="23"/>
             <Grid Margin="0,9,0,2">
               <Button Name="Licenses" HorizontalAlignment="Left" Background="#F1F5FC" Content="开源许可"/>
-              <Button Name="Quit" HorizontalAlignment="Right" Foreground="#A13D40" Content="退出达达DaDa"/>
+              <Button Name="Quit" HorizontalAlignment="Right" Foreground="#A13D40" Content="退出面板"/>
             </Grid>
           </StackPanel>
         </ScrollViewer>
@@ -258,6 +258,61 @@
           <Button Name="ApiForget" Content="清除此配置" Foreground="#A13D40" Padding="5,4" DockPanel.Dock="Left"/>
         </DockPanel>
       </Grid>
+      <Grid Name="ToolsPage" Grid.Row="1" Grid.RowSpan="2" Margin="24,0,24,20" Visibility="Collapsed">
+        <Grid.Resources>
+          <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="Padding" Value="9,9"/>
+            <Setter Property="Background" Value="#F2F6FF"/>
+            <Setter Property="Foreground" Value="#1948B9"/>
+            <Setter Property="Margin" Value="4"/>
+          </Style>
+        </Grid.Resources>
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/>
+          <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <DockPanel>
+          <Button Name="ToolsBack" Content="返回面板" DockPanel.Dock="Right" Background="Transparent" Padding="6,4" Margin="0" Foreground="#1851D8"/>
+          <TextBlock FontSize="21" FontWeight="Bold" VerticalAlignment="Center" Text="输入法工具"/>
+        </DockPanel>
+        <Border Grid.Row="1" CornerRadius="12" Padding="15,11" Margin="0,14,0,10" Background="#EEF4FF">
+          <DockPanel>
+            <Button Name="ToolScript" DockPanel.Dock="Right" Padding="14,6" Margin="8,0,0,0" VerticalAlignment="Center" Foreground="White" Background="#1752F3" Content="切换为繁体"/>
+            <StackPanel>
+              <TextBlock Name="ToolState" FontSize="15" FontWeight="SemiBold" Text="达达DaDa · 万象拼音"/>
+              <TextBlock Foreground="#50668C" Text="Win + 空格切换键盘　 F4 选择方案" Margin="0,4,0,0" FontSize="13"/>
+            </StackPanel>
+          </DockPanel>
+        </Border>
+        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <StackPanel>
+            <UniformGrid Columns="2" Margin="-4,0">
+              <Button Name="ToolOptions" Content="方案与外观" ToolTip="选择输入方案和候选框主题"/>
+              <Button Name="ToolDictionary" Content="用户词典管理" ToolTip="导入、导出词典快照或文本码表"/>
+              <Button Name="ToolDeploy" Content="重新部署" ToolTip="重新编译输入方案和词库"/>
+              <Button Name="ToolSync" Content="同步用户资料" ToolTip="按当前 Rime 同步目录同步用户资料"/>
+              <Button Name="ToolRestart" Content="重启输入服务"/>
+              <Button Name="ToolSettings" Content="翻译与快捷键"/>
+            </UniformGrid>
+            <TextBlock Text="文件夹" FontSize="13" Foreground="#526786" Margin="1,11,0,3"/>
+            <UniformGrid Columns="3" Margin="-4,0">
+              <Button Name="ToolUser" Content="用户资料" BorderBrush="#D8E3FA" Background="White"/>
+              <Button Name="ToolProgram" Content="安装目录" BorderBrush="#D8E3FA" Background="White"/>
+              <Button Name="ToolLog" Content="运行日志" BorderBrush="#D8E3FA" Background="White"/>
+            </UniformGrid>
+          </StackPanel>
+        </ScrollViewer>
+        <TextBlock Name="ToolStatus" Grid.Row="3" Margin="1,7,0,7" TextWrapping="Wrap" LineHeight="19" FontSize="13" Foreground="#476183"/>
+        <DockPanel Grid.Row="4">
+          <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+            <Button Name="ToolGuide" Content="使用指南" Background="Transparent" Padding="5,4" Margin="4,0" FontSize="13"/>
+            <Button Name="ToolFeedback" Content="反馈问题" Background="Transparent" Padding="5,4" Margin="4,0" FontSize="13"/>
+            <Button Name="ToolUpdate" Content="检查更新" Background="Transparent" Padding="5,4" Margin="4,0" FontSize="13"/>
+          </StackPanel>
+          <TextBlock Name="ToolVersion" VerticalAlignment="Center" Foreground="#526786" FontSize="13"/>
+        </DockPanel>
+      </Grid>
       <Grid Name="Welcome" Grid.Row="1" Grid.RowSpan="2" Margin="28,6,28,24" Visibility="Collapsed">
         <Grid.RowDefinitions>
           <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/>
@@ -303,7 +358,7 @@
               <Border BorderBrush="#D8E1F2" BorderThickness="1" CornerRadius="5" Padding="7,3">
                 <TextBlock Text="Win + 空格" Foreground="#32507F" FontSize="13" FontWeight="SemiBold"/>
               </Border>
-              <TextBlock Text="安装后选择「小狼毫」即可使用" Foreground="#63728A" Margin="9,0,0,0" VerticalAlignment="Center"/>
+              <TextBlock Text="安装后选择「达达DaDa」即可使用" Foreground="#63728A" Margin="9,0,0,0" VerticalAlignment="Center"/>
             </StackPanel>
           </StackPanel>
         </ScrollViewer>

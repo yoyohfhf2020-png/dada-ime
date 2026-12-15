@@ -1,0 +1,48 @@
+// DaDa 2.5.0. Shared resources for the input service and both TSF clients.
+#pragma code_page(65001)
+#include <windows.h>
+#include "../include/resource.h"
+#include "version.h"
+LANGUAGE LANG_NEUTRAL, SUBLANG_NEUTRAL
+
+IDI_WEASEL ICON "../resource/DA.ico"
+IDI_EN ICON "../resource/DA.ico"
+IDI_ZH ICON "../resource/DA.ico"
+IDI_RELOAD ICON "../resource/DA.ico"
+IDI_FULL_SHAPE ICON "../resource/full.ico"
+IDI_HALF_SHAPE ICON "../resource/half.ico"
+
+// The language bar's accessibility menu also routes to the same two pages.
+IDR_MENU_POPUP MENU
+BEGIN
+    POPUP "达达DaDa"
+    BEGIN
+        MENUITEM "输入法工具", ID_WEASELTRAY_SETTINGS
+        MENUITEM "翻译面板", ID_DADA_TRANSLATE
+    END
+END
+
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION DADA_FILE_VERSION
+ PRODUCTVERSION DADA_FILE_VERSION
+ FILEOS VOS_NT_WINDOWS32
+ FILETYPE DADA_TYPE
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "080404b0"
+        BEGIN
+            VALUE "FileDescription", DADA_DESCRIPTION
+            VALUE "FileVersion", DADA_VERSION
+            VALUE "InternalName", DADA_NAME
+            VALUE "OriginalFilename", DADA_NAME
+            VALUE "ProductName", "达达DaDa"
+            VALUE "ProductVersion", DADA_VERSION
+            VALUE "LegalCopyright", "DaDa contributors and Rime/Weasel contributors, GPL-3.0"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x804, 1200
+    END
+END

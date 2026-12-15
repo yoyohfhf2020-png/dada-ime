@@ -1,4 +1,4 @@
-"""Exercise the installed librime engine, isolated from the live profile and keyboard.
+"""Exercise packaged librime and its data, isolated from the live profile and keyboard.
 Reference https://github.com/rime/librime/blob/1.13.1/src/rime_api.h
 """
 from ctypes import (CDLL, Structure, POINTER, byref, sizeof, c_int as I,
@@ -23,8 +23,8 @@ class Context(Structure):
 class Commit(Structure):
     _fields_ = [('size', I), ('text', S)]
 
-base = Path(os.environ['ProgramFiles']) / 'Rime/weasel-0.17.4'
 test = Path(sys.argv[1]).resolve()
+base = test.parent / 'Keyboard'
 assert (test / 'dada-test-only').is_file() and test != Path(os.environ['APPDATA'])/'Rime'
 lib = CDLL(str(base / 'rime.dll'))
 def bind(name, result, *args):

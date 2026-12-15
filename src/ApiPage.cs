@@ -52,6 +52,7 @@ namespace DaDa {
         }
         void OpenApi(){
             if(installing||apiPending)return;
+            Ui<Grid>("ToolsPage").Visibility=Visibility.Collapsed;
             apiPageVersion++;
             Ui<Grid>("Welcome").Visibility=Ui<Grid>("Body").Visibility=Ui<Grid>("Footer").Visibility=
                 Ui<Border>("Options").Visibility=Btn("Setup").Visibility=Btn("Server").Visibility=Visibility.Collapsed;

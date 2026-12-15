@@ -42,6 +42,24 @@ namespace DaDa {
         static int Check(string[] args){
             try{
                 Console.OutputEncoding=Assets.Utf8;
+                if(args.Length==1&&args[0]=="--ime-tools"){
+                    var folder=AppDomain.CurrentDomain.BaseDirectory;
+                    if(!File.Exists(Path.Combine(folder,"dada-isolated-test")))return 2;
+                    Assets.Folder=Path.Combine(folder,"prefs");
+                    Assets.Root=Path.Combine(folder,"Rime");
+                    var fixture=new Application{ShutdownMode=ShutdownMode.OnExplicitShutdown};
+                    var desktop=new App();
+                    desktop.inspect=root=>ImeState.Ready;desktop.Load();
+                    desktop.win.WindowStartupLocation=WindowStartupLocation.Manual;
+                    desktop.win.Left=-25000;desktop.win.Top=-25000;desktop.win.ShowActivated=false;desktop.win.ShowInTaskbar=false;
+                    desktop.win.Show();desktop.OpenTools();
+                    desktop.win.UpdateLayout();
+                    desktop.win.Dispatcher.Invoke(DispatcherPriority.ApplicationIdle,new Action(()=>{}));
+                    if(!desktop.Ui<Grid>("ToolsPage").IsVisible||!desktop.Btn("ToolDictionary").IsVisible)return 3;
+                    Shot(desktop.win,Path.Combine(folder,"tools-"+Guid.NewGuid().ToString("N")+".png"));
+                    fixture.Shutdown();
+                    return 0;
+                }
                 if(args.Length!=2)throw new Exception("Usage: DaDa.Checks.exe NEW_DIRECTORY FIXTURE_PORT");
                 string qa=Path.GetFullPath(args[0]);
                 if(Directory.Exists(qa))throw new Exception("Choose a fresh directory");
@@ -49,16 +67,15 @@ namespace DaDa {
                 Assets.Folder=Path.Combine(qa,"app");
                 Assets.Root=Path.Combine(qa,"Rime");
                 string channel="DaDa_"+Guid.NewGuid().ToString("N");
-                var extracted=Weasel.ExtractInstaller();
-                Require(Assets.Hash(File.ReadAllBytes(extracted))=="cf509534a8f5f8af9c98ed7cbb8f135439f145a8cbe7e50ede42bb5b5ab45c29","offline Weasel payload");
+                CheckSetup(qa);
                 Require(Weasel.Inspect(Assets.Root,false,false,false)==ImeState.Missing,"clean install");
                 Require(Weasel.Inspect(Assets.Root,false,false,true)==ImeState.Incomplete,"block silent upgrade");
                 Require(Weasel.Inspect(Assets.Root,true,false,false)==ImeState.Disabled,"disabled keyboard");
                 Require(Weasel.Inspect(Assets.Root,true,null,false)==ImeState.Unknown,"unavailable TSF");
                 Require(Weasel.Inspect(Assets.Root,true,true,false)==ImeState.Available,"existing keyboard");
                 string original=Path.Combine(Environment.SystemDirectory,"weasel.dll");
-                Require(KeyboardIcon.Recognize(original,0)==false&&KeyboardIcon.Recognize(original,1)==null&&
-                    KeyboardIcon.Recognize(@"C:\custom.ico",0)==null,"keep custom Windows icons");
+                Require(Registration.RecognizedIcon(original,0)&&!Registration.RecognizedIcon(original,1)&&
+                    !Registration.RecognizedIcon(@"C:\custom.ico",0),"keep custom Windows icons");
                 Require(Engine.Selected==null,"offline default");
                 Require(Engine.Run("translate-auto","你好",false).output=="Hello","dictionary");
                 Require(Engine.Run("translate-auto","Thank you!",false).output=="谢谢！","reverse dictionary");
@@ -159,6 +176,9 @@ namespace DaDa {
                     p.Txt("InstallStatus").Text.Contains("离线安装")&&!Directory.Exists(Assets.Root),"first launch without writes");
                 p.RenderProfile(ImeState.Disabled);
                 Require((string)p.Btn("Install").Content=="打开语言设置"&&p.Btn("Refresh").IsVisible,"disabled keyboard recovery");
+                p.RenderProfile(ImeState.Migrate);
+                Shot(p.win,Path.Combine(qa,"migration.png"));
+                Require((string)p.Btn("Install").Content=="升级达达"&&p.Txt("InstallStatus").Text.Contains("保留现有词库"),"legacy keyboard migration");
                 p.RenderProfile(ImeState.InputUpdate);
                 Shot(p.win,Path.Combine(qa,"upgrade.png"));
                 Require((string)p.Btn("Install").Content=="更新输入规则"&&p.Txt("InstallStatus").Text.Contains("翻到下一页")&&
@@ -190,11 +210,24 @@ namespace DaDa {
                     Require(Weasel.InputScript(Assets.Root)=='T'&&(string)p.Btn("ScriptSetting").Content=="切换为简体","tray toggles input and refreshes settings");
                     p.scriptItem.PerformClick();
                     Require(Weasel.InputScript(Assets.Root)=='S',"tray switches back");
+                    p.Btn("ToolsOpen").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Shot(p.win,Path.Combine(qa,"tools.png"));
+                    Require(p.Ui<Grid>("ToolsPage").IsVisible&&!p.Ui<Border>("Options").IsVisible&&
+                        p.Btn("ToolDictionary").IsVisible&&p.Btn("ToolSync").IsVisible&&p.Btn("ToolRestart").IsVisible,"integrated input tools");
+                    p.Btn("ToolScript").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Require(Weasel.InputScript(Assets.Root)=='T'&&p.Txt("ToolState").Text.Contains("繁体"),"tools share script setting");
+                    p.Btn("ToolScript").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    p.Btn("ToolsBack").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Require(!p.Ui<Grid>("ToolsPage").IsVisible&&p.Ui<Grid>("Body").IsVisible,"tools return to panel");
+                    p.Btn("Setup").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Require(p.Ui<Grid>("ToolsPage").IsVisible,"main keyboard button routes to tools");
                     p.scriptItem=null;
                 }
                 p.Options(false);
                 p.quiet=false;
+                Require(p.Idle(),"empty panel permits installation handoff");
                 p.Choose(0);p.input.Text="这件毛衣可以手洗吗？";
+                Require(!p.Idle(),"do not close a panel containing a draft");
                 p.Manual();
                 var elapsed=Stopwatch.StartNew();
                 while(p.busy&&elapsed.ElapsedMilliseconds<5000){

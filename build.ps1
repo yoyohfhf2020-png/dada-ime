@@ -4,6 +4,8 @@ param(
     [string]$OpenCCArchive,
     [string]$WeaselInstaller,
     [string]$WanxiangArchive,
+    [string]$NativeDir,
+    [string]$NativeCache,
     [switch]$Checks
 )
 $ErrorActionPreference = 'Stop'
@@ -37,6 +39,47 @@ $wanxiang = Get-VerifiedDependency $WanxiangArchive 'https://github.com/amzxyz/r
 
 # Use only dictionary data. Never ship another schema's Lua or user settings.
 Add-Type -AssemblyName System.IO.Compression.FileSystem
+Add-Type -AssemblyName System.IO.Compression
+# The upstream installer is a hash-pinned source of Rime data and librime.
+# It is never executed or included as a second installer.
+if (!$NativeDir) {
+    $nativeOut = Join-Path $staging 'native'
+    $nativeArgs = @('-B','-X','utf8',"$PSScriptRoot\native\build.py",'--out',$nativeOut)
+    if ($NativeCache) { $nativeArgs += @('--cache',$NativeCache) }
+    & python.exe @nativeArgs
+    if ($LASTEXITCODE -ne 0) { throw '原生输入组件构建失败。' }
+    $NativeDir = Join-Path $nativeOut 'bin'
+}
+$keyboard = Join-Path $staging 'keyboard'
+$payload = Join-Path $staging 'DaDaKeyboard.zip'
+# NSIS stores x64 and ARM files with identical names. Keep the first and verify it.
+& 7z.exe x -aos -y "-o$keyboard" $installer 'rime.dll' 'data\*' | Out-Null
+if ($LASTEXITCODE -ne 0 -or (Get-FileHash -LiteralPath "$keyboard\rime.dll").Hash -ne
+    '2D8F1BC3737635A11D9FB1BFCA4DC9E70533633930A8A0142A81CA879C39C45B') { throw 'Rime x64 校验失败。' }
+foreach ($name in 'DaDaInput.exe','DaDaTools.exe','DaDaTip32.dll','DaDaTip64.dll') {
+    $inputFile = Get-Item -LiteralPath (Join-Path $NativeDir $name)
+    $bytes = [IO.File]::ReadAllBytes($inputFile.FullName)
+    $machine = [BitConverter]::ToUInt16($bytes,[BitConverter]::ToInt32($bytes,60)+4)
+    $expected = if ($name -eq 'DaDaTip32.dll') { 0x14C } else { 0x8664 }
+    if ($machine -ne $expected -or $inputFile.VersionInfo.FileVersion -ne '2.5.0.0') { throw "原生组件版本或架构错误 $name" }
+    if ([Text.Encoding]::ASCII.GetString($bytes) -match 'FixtureButton|DaDaFixture' -or
+        [Text.Encoding]::Unicode.GetString($bytes) -match 'DaDaFixture') { throw "禁止打包隔离测试组件 $name" }
+    if ([Text.Encoding]::ASCII.GetString($bytes) -match '(?i)[a-z]:[\\/]Users[\\/]' -or
+        [Text.Encoding]::Unicode.GetString($bytes) -match '(?i)[a-z]:[\\/]Users[\\/]') { throw "组件包含本机用户路径，请重新编译 $name" }
+    [IO.File]::Copy($inputFile.FullName,(Join-Path $keyboard $name),$false)
+}
+$notice = Join-Path $keyboard 'licenses'
+[void][IO.Directory]::CreateDirectory($notice)
+foreach ($name in 'LICENSE','THIRD_PARTY.md','licenses\Weasel-0.17.4.txt','licenses\librime-1.13.1.txt',
+         'licenses\Boost-1.84.0.txt','licenses\WTL-MS-PL.txt','licenses\Wanxiang-CC-BY-4.0.txt') {
+    [IO.File]::Copy((Join-Path $PSScriptRoot $name),(Join-Path $notice ([IO.Path]::GetFileName($name))),$false)
+}
+$manifest = Join-Path $staging 'keyboard.sha256'
+$rows = foreach ($item in (Get-ChildItem -LiteralPath $keyboard -File -Recurse | Sort-Object FullName)) {
+    (Get-FileHash -LiteralPath $item.FullName).Hash.ToLowerInvariant() + '  ' + $item.FullName.Substring($keyboard.Length+1).Replace('\','/')
+}
+[IO.File]::WriteAllLines($manifest,[string[]]$rows,[Text.UTF8Encoding]::new($false))
+[IO.Compression.ZipFile]::CreateFromDirectory($keyboard,$payload,[IO.Compression.CompressionLevel]::Optimal,$false)
 $dict = Join-Path $staging 'dada_wanxiang.dict.yaml.gz'
 $lua = Join-Path $staging 'dada.lua'
 function Read-WanxiangTable([string]$Name) {
@@ -93,17 +136,18 @@ $options = @(
     '/nologo','/platform:x64','/optimize+','/codepage:65001','/utf8output',"/out:$out",
     "/win32icon:$assets\DA.ico","/resource:$assets\DA.png,DA.png","/resource:$assets\DA.ico,DA.ico",
     "/resource:$assets\phrases.tsv,phrases.tsv","/resource:$source\Panel.xaml,Panel.xaml",
-    "/resource:$installer,weasel-installer.exe","/resource:$dict,dada_wanxiang.dict.yaml.gz","/resource:$lua,dada.lua",
+    "/resource:$payload,keyboard.zip","/resource:$manifest,keyboard.sha256","/resource:$dict,dada_wanxiang.dict.yaml.gz","/resource:$lua,dada.lua",
     "/r:$fx\WPF\PresentationCore.dll","/r:$fx\WPF\PresentationFramework.dll","/r:$fx\WPF\WindowsBase.dll",
     '/r:System.dll','/r:System.Core.dll','/r:System.Windows.Forms.dll','/r:System.Drawing.dll',
-    '/r:System.Xaml.dll','/r:System.Web.Extensions.dll','/r:System.Security.dll'
+    '/r:System.Xaml.dll','/r:System.Web.Extensions.dll','/r:System.Security.dll','/r:System.IO.Compression.dll','/r:Microsoft.CSharp.dll'
 )
 foreach ($name in 'dada_wanxiang.schema.yaml','default.custom.yaml','luna_pinyin.custom.yaml','luna_pinyin_simp.custom.yaml','weasel.custom.yaml') {
     $options += "/resource:$PSScriptRoot\rime\$name,$name"
 }
 foreach ($name in 'LICENSE','THIRD_PARTY.md','licenses\OpenCC.txt','licenses\darts-clone-0.32h.txt',
          'licenses\marisa-0.3.1.txt','licenses\RapidJSON.txt','licenses\TCLAP.txt',
-         'licenses\Weasel-0.17.4.txt','licenses\Wanxiang-CC-BY-4.0.txt') {
+         'licenses\Weasel-0.17.4.txt','licenses\librime-1.13.1.txt','licenses\Boost-1.84.0.txt',
+         'licenses\WTL-MS-PL.txt','licenses\Wanxiang-CC-BY-4.0.txt') {
     $options += "/resource:$PSScriptRoot\$name,license.$([IO.Path]::GetFileName($name))"
 }
 $entries = @('bin/opencc.exe','share/opencc/s2t.json','share/opencc/t2s.json',
@@ -119,10 +163,11 @@ try {
         $options += "/resource:$dest,opencc.$entry"
     }
 } finally { $zip.Dispose() }
-$sources = @("$source\Native.cs","$source\Engine.cs","$source\Api.cs","$source\ApiPage.cs","$source\Weasel.cs","$source\KeyboardIcon.cs","$source\DaDa.cs","$source\Connect.cs")
+$sources = @("$source\Native.cs","$source\Engine.cs","$source\Api.cs","$source\ApiPage.cs","$source\Weasel.cs",
+    "$source\Keyboard.cs","$source\Registration.cs","$source\Setup.cs","$source\InputTools.cs","$source\DaDa.cs","$source\Connect.cs")
 if ($Checks) {
     $options += @('/target:exe','/define:CHECKS')
-    $sources += @("$PSScriptRoot\tests\Checks.cs","$PSScriptRoot\tests\ApiChecks.cs")
+    $sources += @("$PSScriptRoot\tests\Checks.cs","$PSScriptRoot\tests\ApiChecks.cs","$PSScriptRoot\tests\SetupChecks.cs")
 } else { $options += '/target:winexe' }
 & $compiler @options @sources
 if ($LASTEXITCODE -ne 0) { throw "编译失败 $LASTEXITCODE" }

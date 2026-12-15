@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.IO.Compression;
@@ -9,11 +8,9 @@ using System.Text.RegularExpressions;
 using Microsoft.Win32;
 
 namespace DaDa {
-    internal enum ImeState { Missing, Incomplete, Disabled, Available, Pending, Legacy, InputUpdate, Ready, Unknown }
+    internal enum ImeState { Missing, Migrate, Incomplete, Disabled, Available, Pending, Legacy, InputUpdate, Ready, Unknown }
 
     internal static class Weasel {
-        const string Installer="weasel-0.17.4.0-installer.exe";
-        const string Digest="cf509534a8f5f8af9c98ed7cbb8f135439f145a8cbe7e50ede42bb5b5ab45c29";
         const string Profile="DaDa.profile";
         const int InputVersion=3;
         const string Script="DaDa.script",ScriptPrefix="DaDa/1:";
@@ -33,28 +30,11 @@ namespace DaDa {
             return Reg(RegistryHive.CurrentUser,"RimeUserDir") ??
                 Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),"Rime");
         }
-        internal static string Deployer(){
-            var dir=Reg(RegistryHive.LocalMachine,"WeaselRoot") ??
-                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),"Rime","weasel-0.17.4");
-            var exe=Path.Combine(dir,"WeaselDeployer.exe");
-            return File.Exists(exe)?exe:null;
-        }
-        // The upstream /S switch can also uninstall an old version. Never use it for upgrades.
-        static bool HasInstallation(){
-            foreach(var view in new[]{RegistryView.Registry32,RegistryView.Registry64}){
-                using(var h=RegistryKey.OpenBaseKey(RegistryHive.LocalMachine,view))
-                using(var uninstall=h.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Weasel"))
-                using(var installed=h.OpenSubKey(@"SOFTWARE\Rime\Weasel")){
-                    if(uninstall!=null||installed!=null)return true;
-                }
-            }
-            return Directory.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),"Rime"));
-        }
         internal static ImeState Inspect(string root){
             try{
-                bool? enabled=Native.WeaselEnabled();
-                bool installed=Deployer()!=null;
-                return Inspect(root,installed,enabled,!installed&&HasInstallation());
+                var state=Setup.Inspect();
+                if(state!=ImeState.Ready)return state;
+                return Inspect(root,true,Native.WeaselEnabled(),false);
             }catch(IOException){return ImeState.Unknown;}
              catch(UnauthorizedAccessException){return ImeState.Unknown;}
              catch(System.Security.SecurityException){return ImeState.Unknown;}
@@ -97,33 +77,7 @@ namespace DaDa {
             if(legacy&&!File.Exists(Path.Combine(root,Schema)))return ImeState.Legacy;
             return ImeState.Pending;
         }
-        internal static string ExtractInstaller(){
-            var bytes=Assets.Data("weasel-installer.exe");
-            if(Assets.Hash(bytes)!=Digest)throw new InvalidDataException("内置小狼毫校验失败，请重新下载达达。");
-            var file=Path.Combine(Assets.Folder,"setup-"+Guid.NewGuid().ToString("N"),Installer);
-            Assets.Create(file,bytes);
-            return file;
-        }
-        internal static void InstallWeasel(){
-            if(Deployer()!=null||HasInstallation())throw new IOException("检测到安装状态变化，已停止自动安装。请重新检测。");
-            string file=ExtractInstaller();
-            using(var stream=File.Open(file,FileMode.Open,FileAccess.Read,FileShare.Read)){
-                if(Assets.Hash(stream)!=Digest)throw new InvalidDataException("小狼毫安装包校验失败。");
-                var start=new ProcessStartInfo(file,"/S"){UseShellExecute=true,Verb="runas",WorkingDirectory=Path.GetDirectoryName(file)};
-                using(var process=Process.Start(start)){
-                    if(process==null)throw new IOException("小狼毫安装程序未启动。");
-                    process.WaitForExit();
-                    if(process.ExitCode!=0)throw new IOException("小狼毫安装未完成，请检查 Windows 安装权限后重试。");
-                }
-            }
-        }
-        internal static void Deploy(){
-            string exe=Deployer();
-            if(exe==null)throw new IOException("请先安装小狼毫，再点击接入。");
-            using(var process=Process.Start(new ProcessStartInfo(exe,"/deploy"){UseShellExecute=false,WorkingDirectory=Path.GetDirectoryName(exe)})){
-                if(!process.WaitForExit(300000)||process.ExitCode!=0)throw new IOException("请在小狼毫托盘菜单中手动选择「重新部署」。");
-            }
-        }
+        internal static void Deploy(){Keyboard.Tool("/deploy");}
         static string Quote(string s){return "\""+s.Replace("\\","\\\\").Replace("\"","\\\"")+"\"";}
         static byte[] Wanxiang(){
             using(var archive=System.Reflection.Assembly.GetExecutingAssembly().GetManifestResourceStream(Dictionary+".gz"))
@@ -178,8 +132,17 @@ namespace DaDa {
             if(Directory.Exists(lua)&&(File.GetAttributes(lua)&FileAttributes.ReparsePoint)!=0)
                 throw new IOException("lua 是目录链接，请手动接入。");
         }
-        // Preflight all destinations. Never edit a non-empty patch, dictionary or rime.lua.
-        internal static void InstallTo(string root,string channel){
+        // Detect conflicts before asking for elevation or changing the keyboard.
+        internal static void Preflight(string root){
+            if(!Enabled(root)){InstallTo(root,"DaDa_00000000",true);return;}
+            var state=Deployed(root);
+            if(state==ImeState.Legacy||state==ImeState.InputUpdate){
+                if(File.Exists(Path.Combine(root,Script)))InputScript(root);
+                Archive(root,true,true);
+            }
+        }
+        // Never edit a non-empty patch, dictionary or rime.lua.
+        internal static void InstallTo(string root,string channel,bool checkOnly=false){
             ValidateFolder(root);
             string profile=Path.Combine(root,Profile);
             if(File.Exists(profile)||Directory.Exists(profile))throw new IOException(Conflict(Profile));
@@ -197,6 +160,7 @@ namespace DaDa {
                 else if(name=="default.custom.yaml"||name=="weasel.custom.yaml")entries.Remove(name);
                 else throw new IOException(Conflict(name));
             }
+            if(checkOnly)return;
             var moved=new List<string>();
             var made=new List<string>();
             // F4 and the three candidate menus have separate page sizes. Leave
@@ -238,6 +202,36 @@ namespace DaDa {
             Assets.Create(temp,data);
             File.Move(temp,path);
         }
+        // The native schema/theme dialogs can turn a generated patch into a
+        // personal one. Archive the original and relinquish just that patch.
+        // User dictionaries, the channel and the script switch are independent.
+        internal static Action SettingsBackup(string root){
+            if(!Enabled(root))return ()=>{};
+            string path=Path.Combine(root,Profile);
+            string[] lines=File.ReadAllLines(path);
+            string suffix=".settings-"+Guid.NewGuid().ToString("N");
+            var tracked=new Dictionary<string,string>();
+            var originals=new Dictionary<string,byte[]>();
+            foreach(string line in lines.Skip(1)){
+                var parts=line.Split('\t');
+                if(parts.Length!=3||!(parts[0]=="default.custom.yaml"||parts[0]=="weasel.custom.yaml"))continue;
+                string file=Path.Combine(root,parts[0]);
+                if(!File.Exists(file)||(File.GetAttributes(file)&FileAttributes.ReparsePoint)!=0||
+                   Keyboard.HashFile(file)!=parts[1])throw new IOException(Conflict(parts[0]));
+                tracked.Add(line,file);
+                originals.Add(file,File.ReadAllBytes(file));
+            }
+            return ()=>{
+                var changed=tracked.Where(e=>!File.Exists(e.Value)||Keyboard.HashFile(e.Value)!=e.Key.Split('\t')[1])
+                    .Select(e=>e.Key).ToArray();
+                if(changed.Length==0)return;
+                foreach(string key in changed)Assets.Create(tracked[key]+suffix,originals[tracked[key]]);
+                if(!File.ReadAllLines(path).SequenceEqual(lines))throw new IOException(Conflict(Profile));
+                string temp=path+".new"+suffix;
+                Assets.Create(temp,Assets.Utf8.GetBytes(String.Join("\n",lines.Except(changed))+"\n"));
+                File.Replace(temp,path,path+suffix);
+            };
+        }
         internal static void Upgrade(string root){
             string channel=Channel(root);
             var rollback=Archive(root,true);
@@ -245,7 +239,7 @@ namespace DaDa {
             catch{rollback();throw;}
         }
         internal static void Restore(string root){Archive(root);}
-        static Action Archive(string root,bool upgrading=false){
+        static Action Archive(string root,bool upgrading=false,bool checkOnly=false){
             ValidateFolder(root);
             string profile=Path.Combine(root,Profile);
             string[] lines=File.ReadAllLines(profile);
@@ -276,6 +270,7 @@ namespace DaDa {
                 }
             }
             if(entries.Keys.Any(k=>k!="default.custom.yaml"&&k!="weasel.custom.yaml"))throw new IOException(Conflict(Profile));
+            if(checkOnly)return null;
             var archived=new List<string>();
             var restored=new List<string>();
             Action rollback=()=>{

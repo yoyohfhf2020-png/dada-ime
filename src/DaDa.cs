@@ -23,13 +23,14 @@ using Forms=System.Windows.Forms;
 // Framework's inbox csc does not add this attribute. Without it the runtime
 // applies legacy TLS compatibility switches even on Windows with .NET 4.8.
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
-[assembly: AssemblyVersion("2.4.2.0")]
-[assembly: AssemblyFileVersion("2.4.2.0")]
+[assembly: AssemblyVersion("2.5.0.0")]
+[assembly: AssemblyFileVersion("2.5.0.0")]
 
 namespace DaDa {
     sealed partial class App {
         const string Name="达达DaDa";
         const string Identifier="DaDa.Input.Desktop.2";
+        internal const string Instance=@"Local\"+Identifier;
         readonly string[] actions={"translate-auto","to-english","s2t","t2s"};
         readonly string[] labels={"中英互译","译成英文","简体转繁体","繁体转简体"};
         readonly string[] quick={"Alt + /","Alt + Y","Ctrl + Alt + /","关闭"};
@@ -69,8 +70,9 @@ namespace DaDa {
 #if CHECKS
             return Check(args);
 #else
-            if(args.Length==1&&args[0]=="--apply-da-icon")return KeyboardIcon.Set(true);
-            if(args.Length==1&&args[0]=="--restore-weasel-icon")return KeyboardIcon.Set(false);
+            if(args.Length==1&&args[0]=="--install-machine")return Setup.Elevated(false);
+            if(args.Length==1&&args[0]=="--remove-machine")return Setup.Elevated(true);
+            if(args.Length==1&&args[0]=="--uninstall")return Setup.Uninstall();
             if(args.Length==1&&args[0]=="--check-deepseek")return ApiClient.CheckDeepSeekTransport();
             if(args.Length==1&&args[0]=="--self-test"){
                 try{
@@ -79,7 +81,7 @@ namespace DaDa {
                     if(Engine.Run("translate-auto","你好",false).output!="Hello")return 2;
                     if(Engine.Run("t2s","網絡",false).output!="网络")return 3;
                     Assets.Root=Path.Combine(Assets.Folder,"Rime");
-                    Weasel.ExtractInstaller();
+                    Keyboard.Extract(Path.Combine(Assets.Folder,"Keyboard"));
                     Weasel.InstallTo(Assets.Root,"DaDa_1234abcd");
                     if(Weasel.InputScript(Assets.Root,true)!='T'||Weasel.InputScript(Assets.Root,true)!='S')return 5;
                     Weasel.Restore(Assets.Root);
@@ -89,6 +91,9 @@ namespace DaDa {
                     checkPanel.RenderProfile(ImeState.Missing);
                     checkPanel.Welcome();
                     checkPanel.Options(true);
+                    checkPanel.inspect=root=>ImeState.Ready;
+                    checkPanel.OpenTools();
+                    if(checkPanel.Ui<Grid>("ToolsPage").Visibility!=Visibility.Visible)return 8;
                     checkPanel.OpenApi();
                     if(checkPanel.EditingProvider.Id!="deepseek"||ApiSettings.Active!=null)return 6;
                     checkPanel.Options(false);
@@ -97,10 +102,35 @@ namespace DaDa {
                 }catch{return 4;}
             }
             Native.SetCurrentProcessExplicitAppUserModelID(Identifier);
+            bool tools=args.Contains("--ime-tools");
+            bool tray=args.Contains("--tray")||args.Contains("--installed-tray");
+            bool installed=args.Contains("--installed")||args.Contains("--upgraded");
+            if(Setup.Administrator())return MainError("请用普通方式启动达达。安装和卸载时会单独请求管理员权限。");
+            if(!Keyboard.IsInstalledCopy()&&Keyboard.Installed()!=null){
+                try{Keyboard.Run(Keyboard.Installed(),Keyboard.Client,tools?"--ime-tools":tray?"--tray":"--panel").Dispose();return 0;}
+                catch{return MainError("无法打开已安装的达达，请检查安装目录。");}
+            }
+            if(installed||args.Contains("--installed-tray")){
+                for(int i=0;i<120;i++){
+                    Mutex original;
+                    if(!Mutex.TryOpenExisting(Instance,out original))break;
+                    original.Dispose();
+                    Thread.Sleep(50);
+                }
+            }
             bool fresh;
-            using(var guard=new Mutex(true,@"Local\"+Identifier,out fresh))
-            using(var wake=new EventWaitHandle(false,EventResetMode.AutoReset,@"Local\"+Identifier+".Open")) {
-                if(!fresh){wake.Set();return 0;}
+            using(var guard=new Mutex(true,Instance,out fresh)){
+                if(!fresh){
+                    EventWaitHandle signal;
+                    if(!EventWaitHandle.TryOpenExisting(Instance+".Tools",out signal))
+                        return MainError("旧版达达仍在运行。请先保存面板里的文字，右键托盘 DA 图标退出旧版，再打开安装包。");
+                    using(signal)if(tools)signal.Set();
+                    if(!tray&&!tools&&EventWaitHandle.TryOpenExisting(Instance+".Open",out signal))using(signal)signal.Set();
+                    return 0;
+                }
+                using(var wake=new EventWaitHandle(false,EventResetMode.AutoReset,Instance+".Open"))
+                using(var showTools=new EventWaitHandle(false,EventResetMode.AutoReset,Instance+".Tools"))
+                using(var remove=new EventWaitHandle(false,EventResetMode.AutoReset,Instance+".Remove")){
                 try {
                     var app=new Application{ShutdownMode=ShutdownMode.OnExplicitShutdown};
                     SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(app.Dispatcher));
@@ -108,12 +138,21 @@ namespace DaDa {
                     var panel=new App();
                     panel.Load();
                     var listener=ThreadPool.RegisterWaitForSingleObject(wake,(o,t)=>panel.win.Dispatcher.BeginInvoke(new Action(panel.Show)),null,-1,false);
-                    app.Exit+=(o,e)=>{listener.Unregister(null);panel.Cleanup();};
-                    panel.Start(args.Contains("--tray"));
+                    var toolListener=ThreadPool.RegisterWaitForSingleObject(showTools,(o,t)=>panel.win.Dispatcher.BeginInvoke(new Action(panel.ShowTools)),null,-1,false);
+                    var exitListener=ThreadPool.RegisterWaitForSingleObject(remove,(o,t)=>panel.win.Dispatcher.BeginInvoke(new Action(panel.ExitForRemoval)),null,-1,false);
+                    app.Exit+=(o,e)=>{listener.Unregister(null);toolListener.Unregister(null);exitListener.Unregister(null);panel.Cleanup();};
+                    panel.Start(tray||tools);
+                    if(tools)panel.ShowTools();
+                    if(installed){
+                        panel.Welcome();
+                        if(args.Contains("--upgraded")&&panel.ime==ImeState.Ready)
+                            panel.Txt("RimeStatus").Text=UpgradeComplete;
+                    }
                     app.Run();
                     return 0;
                 } catch(Exception ex) {
                     return MainError("达达DaDa 启动遇到问题。请确认项目文件和配置完整。\n"+ex.Message);
+                }
                 }
             }
 #endif
@@ -150,10 +189,11 @@ namespace DaDa {
             win.PreviewKeyDown+=(o,e)=>{
                 if(e.Key==Key.Escape){
                     if(installing){e.Handled=true;return;}
-                    if(Ui<Grid>("ApiPage").IsVisible)Options(true);
+                    if(Ui<Grid>("ToolsPage").IsVisible)Options(false);
+                    else if(Ui<Grid>("ApiPage").IsVisible)Options(true);
                     else if(Ui<Grid>("Welcome").IsVisible||Ui<Border>("Options").IsVisible) Options(false); else Hide();
                     e.Handled=true;
-                } else if(e.Key==Key.Return && Keyboard.Modifiers==ModifierKeys.Control && Ui<Grid>("Body").IsVisible){
+                } else if(e.Key==Key.Return && System.Windows.Input.Keyboard.Modifiers==ModifierKeys.Control && Ui<Grid>("Body").IsVisible){
                     Manual(); e.Handled=true;
                 }
             };
@@ -179,15 +219,21 @@ namespace DaDa {
             quiet=false;
             refresh.Start();
             if(!hidden)Show();
+            if(Keyboard.IsInstalledCopy())StartKeyboard();
+        }
+        async void StartKeyboard(){
+            try{await Task.Run(()=>Keyboard.Start());}
+            catch{Notify("输入服务启动失败","请打开达达输入法工具，点「重启输入服务」。",true);}
         }
         Forms.ContextMenuStrip TrayMenu(){
             var menu=new Forms.ContextMenuStrip();
             menu.Items.Add("打开达达DaDa",null,(o,e)=>Show());
+            menu.Items.Add("输入法工具",null,(o,e)=>ShowTools());
             scriptItem=menu.Items.Add("切换简繁输入",null,(o,e)=>ToggleScript());
             menu.Items.Add("配置翻译 API",null,(o,e)=>{Show();OpenApi();});
             menu.Items.Add("接入与设置",null,(o,e)=>{Show();Options(true);});
             menu.Items.Add(new Forms.ToolStripSeparator());
-            menu.Items.Add("退出",null,(o,e)=>Quit());
+            menu.Items.Add("退出面板",null,(o,e)=>Quit());
             menu.Opening+=(o,e)=>{if(!installing)ProfileStatus();};
             RenderScript();
             return menu;
@@ -254,8 +300,25 @@ namespace DaDa {
             }
             if(tray!=null){tray.Visible=false;tray.Dispose();}
         }
+        bool Idle(){
+            return !installing&&!busy&&!apiPending&&input.Text.Length==0&&output.Text.Length==0&&
+                pendingCopy==null&&Ui<Grid>("ApiPage").Visibility!=Visibility.Visible;
+        }
+        void ExitForRemoval(){
+            if(Idle())Quit();
+        }
+        void Handoff(bool migrated){
+            if(!Idle()||Keyboard.IsInstalledCopy()||ime!=ImeState.Ready)return;
+            try{
+                string dir=Keyboard.Installed();
+                if(dir==null)return;
+                using(var next=Keyboard.Run(dir,Keyboard.Client,!win.IsVisible?"--installed-tray":migrated?"--upgraded":"--installed")){
+                    if(next!=null)Quit();
+                }
+            }catch{Txt("RimeStatus").Text="安装已完成。下次请从开始菜单打开达达。";}
+        }
         void Quit(){
-            if(installing){Notify("正在接入小狼毫","请在接入完成后退出",false);return;}
+            if(installing){Notify("正在更新输入法","请在操作完成后退出",false);return;}
             quitting=true;Cleanup();Application.Current.Shutdown();
         }
         void Hide(){
@@ -290,6 +353,7 @@ namespace DaDa {
         }
         void Options(bool state){
             LeaveApi();
+            Ui<Grid>("ToolsPage").Visibility=Visibility.Collapsed;
             Ui<Grid>("Welcome").Visibility=Visibility.Collapsed;
             Ui<Grid>("Footer").Visibility=Btn("Setup").Visibility=Btn("Server").Visibility=Visibility.Visible;
             Ui<Border>("Options").Visibility=state?Visibility.Visible:Visibility.Collapsed;

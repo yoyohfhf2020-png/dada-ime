@@ -1,16 +1,21 @@
 # 第三方组件和许可
 
-达达自有代码使用 [MIT 许可](LICENSE)。本项目独立开发，与下列上游项目没有官方隶属关系。
+达达面板、安装逻辑和自有输入规则使用 [MIT 许可](LICENSE)。本项目独立维护，与上游项目没有官方隶属关系。
 
 ## 下载版包含的组件
 
-[Rime 小狼毫 0.17.4](https://github.com/rime/weasel/releases/tag/0.17.4) 由佛振和 Weasel 贡献者开发，采用 [GNU GPL v3](licenses/Weasel-0.17.4.txt)。达达原样包含独立的官方安装程序 `weasel-0.17.4.0-installer.exe`，不改写其二进制文件。可免费下载[对应源码及构建脚本](https://github.com/rime/weasel/tree/9cc96e20dc71b80876b12f689bb5863c76c2a7ed)、[librime](https://github.com/rime/librime/tree/1c23358157934bd6e6d6981f0c0164f05393b497) 和 [plum](https://github.com/rime/plum/tree/cab9ed35289f2022b6888503750d2dfb1851dbe0)。完整获取仓库及固定版本的子模块可运行以下命令。
+### 原生输入组件
 
-```sh
-git clone --branch 0.17.4 --recurse-submodules https://github.com/rime/weasel.git
-```
+DaDa 2.5.0 在 2026-12-15 修改并重新编译了佛振和 Weasel 贡献者的 [Rime / Weasel 0.17.4](https://github.com/rime/weasel/releases/tag/0.17.4)。`DaDaTip32.dll`、`DaDaTip64.dll`、`DaDaInput.exe` 和 `DaDaTools.exe` 及其派生源码按 [GNU GPL v3](licenses/Weasel-0.17.4.txt) 提供。原生输入服务通过独立进程启动面板。变更包括 DA 图标和名称、右键打开达达面板、输入服务与工具入口、部署错误处理、键盘注册和服务恢复。去掉了独立托盘、原更新程序和额外方案下载入口。
 
-上游的依赖说明见[小狼毫 README](https://github.com/rime/weasel/blob/0.17.4/README.md)，安装目录中保留其许可证及 7-Zip、curl 的声明。
+对应源码可免费获取。使用发布页的 `DaDa-Native-Source-2.5.0.zip` 或从下列固定版本还原。
+
+- [达达 v2.5.0 完整源码](https://github.com/yoyohfhf2020-png/dada-ime/archive/refs/tags/v2.5.0.zip) 包括 [native](native) 源码和修改脚本、[图标](assets/DA.ico)、[打包脚本](build.ps1)、[构建与测试步骤](docs/build.md)。
+- [Weasel 对应提交](https://github.com/rime/weasel/tree/9cc96e20dc71b80876b12f689bb5863c76c2a7ed) 及其内含的 Windows Template Library 10.0（Microsoft Corporation、WTL Team，[MS-PL](licenses/WTL-MS-PL.txt)）。[Boost 1.84.0 源码](https://archives.boost.io/release/1.84.0/source/boost_1_84_0.7z)用于序列化、线程和头文件，[Boost Software License 1.0](licenses/Boost-1.84.0.txt)。
+- [librime 1.13.1 对应源码](https://github.com/rime/librime/tree/1c23358157934bd6e6d6981f0c0164f05393b497) 及 [Windows x64 开发包](https://github.com/rime/librime/releases/tag/1.13.1)，版权归 RIME Developers 所有，见 [BSD 许可](licenses/librime-1.13.1.txt)。
+- 从校验过的 Weasel 0.17.4 官方安装包原样提取 `rime.dll` 和 `data` 内的方案、词表、OpenCC 数据与主题预览。保留数据文件自带的署名和许可。对应数据的构建入口见 [Weasel build.bat](https://github.com/rime/weasel/blob/0.17.4/build.bat) 和 [plum](https://github.com/rime/plum/tree/cab9ed35289f2022b6888503750d2dfb1851dbe0)。达达安装时不会启动原安装程序。
+
+### 词库和转换组件
 
 [万象拼音 Lite v18.4.0](https://github.com/amzxyz/rime-wanxiang/releases/tag/v18.4.0) 的[万象词库](https://github.com/amzxyz/rime-wanxiang-data)由 amzxyz 和贡献者提供，采用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)（[许可全文](licenses/Wanxiang-CC-BY-4.0.txt)）。达达从官方 Lite 包提取字表、基础、错音、多音、地名、名人和艺人七张无声调词表，将数据合并并更换词表头，保留词条、拼音和权重，压缩后随程序分发。达达不包含万象完整方案、脚本或语法模型。
 

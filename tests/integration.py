@@ -162,6 +162,8 @@ def run(executable, with_rime):
                 print(proc.stdout.read().decode("utf-8", errors="replace").rstrip())
                 server.shutdown()
             assert proc.returncode == 0, proc.returncode
+    subprocess.run([sys.executable, "-B", str(Path(__file__).with_name("native_resources.py").resolve()),
+                    str(folder / "Keyboard")], check=True)
     print("PASS integration")
 
 
