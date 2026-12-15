@@ -1,4 +1,4 @@
--- English and punctuation are local. Only Ctrl+Y can request a translation.
+-- Leave punctuation and paging to Rime. Only Ctrl+Y can request a translation.
 -- Both components are in this module so installing it leaves the user's rime.lua alone.
 local M = {}
 local phrases = {
@@ -12,52 +12,6 @@ for word, rank in ([[
 -- DADA_ENGLISH
 ]]):gmatch("([a-z]+)([13])") do
   english[word] = tonumber(rank)
-end
-local marks = {
-  [","]="，", ["."]="。", ["?"]="？", ["!"]="！", [";"]="；", [":"]="：",
-  ["("]="（", [")"]="）", ["["]="【", ["]"]="】", ["{"]="｛", ["}"]="｝",
-  ["<"]="《", [">"]="》", ["\\"]="、", ["/"]="／", ["@"]="＠", ["#"]="＃",
-  ["$"]="￥", ["%"]="％", ["^"]="……", ["&"]="＆", ["*"]="＊", ["-"]="－",
-  ["_"]="——", ["="]="＝", ["+"]="＋", ["|"]="｜", ["~"]="～", ["\96"]="·"
-}
--- Run before Rime's paging bindings and symbol menus. Keep the user's selection.
-local function punctuate(k,env)
-  local code = k.keycode
-  if code < 33 or code > 126 then return 2 end
-  local ch = string.char(code)
-  local mark = marks[ch]
-  if not mark and ch ~= "'" and ch ~= '"' then return 2 end
-  local ctx = env.engine.context
-  if k:ctrl() or k:alt() or k:super() or ctx:get_option("ascii_mode") then return 2 end
-  local raw = ctx.input
-  -- Leave recognized addresses to Rime, including dots inside a domain.
-  if raw:find("@",1,true) or raw:match("^www%.") or raw:match("^https?:") or
-     (ch == "@" and raw:match("^[A-Za-z][-_.0-9A-Za-z]*$")) or
-     (ch == "." and raw == "www") or (ch == ":" and (raw == "http" or raw == "https")) then
-    return 2
-  end
-  -- An apostrophe inside pinyin separates syllables, e.g. xi'an.
-  if ch == "'" and ctx:is_composing() and not env.single then return 2 end
-  if ctx:get_option("ascii_punct") then
-    mark = ch
-  elseif ch == "'" then
-    mark = env.single and "’" or "‘"
-    env.single = not env.single
-  elseif ch == '"' then
-    mark = env.double and "”" or "“"
-    env.double = not env.double
-  elseif ch == "." and not ctx:is_composing() then
-    -- A digit used to choose a candidate isn't a typed digit.
-    local prev = ctx.commit_history:back()
-    if prev and prev.type == "thru" and prev.text:match("^%d$") then mark = "." end
-  end
-  if ctx:is_composing() then
-    local c = ctx:get_selected_candidate()
-    if c and c._end < #raw then ctx:confirm_current_selection() end
-    if ctx:is_composing() then ctx:commit() end
-  end
-  env.engine:commit_text(mark)
-  return 1
 end
 local pipe = [[\\.\pipe\]]
 local function hint(ctx, text)
@@ -82,12 +36,20 @@ local function key(k, env)
         env.active = nil
       end
     end
-    return punctuate(k,env)
+    -- Rime also binds comma and period to paging. Finish the selected word
+    -- first, then let the native punctuator handle the key in the current mode.
+    if (keyname == "comma" or keyname == "period") and ctx:has_menu()
+       and not ctx:get_option("ascii_mode") and not (keyname == "period" and ctx.input == "www") then
+      local c = ctx:get_selected_candidate()
+      if c and c._end < #ctx.input then ctx:confirm_current_selection() end
+      if ctx:is_composing() then ctx:commit() end
+    end
+    return 2
   end
   if not ctx:has_menu() or ctx:get_option("ascii_mode") then return 2 end
   local c = ctx:get_selected_candidate()
   if not c then return 2 end
-  if c.type == "dada_english" then return 1 end
+  if c.type == "dada_english" or c.type == "punct" then return 1 end
   if c.type == "dada" then
     show(ctx,env,"","")
     env.active = nil

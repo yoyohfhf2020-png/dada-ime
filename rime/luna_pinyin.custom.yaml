@@ -4,12 +4,18 @@ patch:
   "schema/icon": "DaDa.ico"
   "schema/ascii_icon": "DaDa.ico"
   "dada/channel": "DaDa_CHANNEL"
-  "dada/input_version": 2
+  "dada/input_version": 3
   # DADA_CANDIDATE_PAGE
   "switches/@2/reset": 0
   "switches/@2/states": [繁体, 简体]
   "switches/@3/reset": 0
+  # Use Weasel's symbols preset, moving only the ASCII slash to the front.
+  "punctuator/half_shape/+":
+    "/": ["/", "、", "､", "／", "÷"]
   "key_binder/bindings/+":
+    # Keep paging available even with a personal default that omits these bindings.
+    - { when: has_menu, accept: minus, send: Page_Up }
+    - { when: has_menu, accept: equal, send: Page_Down }
     - { when: always, accept: Control+period, toggle: ascii_punct }
   "engine/processors/@before 0": lua_processor@*dada*key
   "engine/filters/+": [lua_filter@*dada*translate]

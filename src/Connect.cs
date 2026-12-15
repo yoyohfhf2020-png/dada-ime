@@ -47,7 +47,7 @@ namespace DaDa {
             Btn("Off").Click+=(o,e)=>SaveModel(true);
             Btn("Licenses").Click+=(o,e)=>{
                 try{
-                    string folder=Path.Combine(Assets.Folder,"licenses-2.4.1");
+                    string folder=Path.Combine(Assets.Folder,"licenses-2.4.2");
                     foreach(var name in Assembly.GetExecutingAssembly().GetManifestResourceNames().Where(n=>n.StartsWith("license.",StringComparison.Ordinal))){
                         string path=Path.Combine(folder,Path.GetFileName(name.Substring(8)));
                         if(!File.Exists(path))Assets.Create(path,Assets.Data(name));
@@ -157,11 +157,11 @@ namespace DaDa {
                     break;
                 case ImeState.Legacy:
                     title="为达达添加万象拼音";action="添加万象拼音";
-                    detail="升级将存档旧配置，增加万象拼音词库、英文单词候选和全角标点直出。原有简繁方案和用户词库会保留。";
+                    detail="升级将存档旧配置，增加万象拼音词库、英文候选和标点候选。原有简繁方案和用户词库会保留。";
                     break;
                 case ImeState.InputUpdate:
                     title="更新达达输入规则";action="更新输入规则";
-                    detail="新增 70,640 个英文词和简繁输入开关。升级会存档旧配置，保留用户词库。更新后可在面板、托盘或 F4 菜单切换简繁。";
+                    detail="每行最多 7 个候选，按 - 翻到上一页，按 = 翻到下一页。\n恢复小狼毫标点候选，按 / 后用空格选半角斜杠。\n升级会存档旧配置，保留用户词库和简繁偏好。";
                     break;
                 case ImeState.Pending:
                     title="万象拼音还未生效";action="重新部署";
@@ -169,7 +169,7 @@ namespace DaDa {
                     break;
                 case ImeState.Ready:
                     title="输入法已就绪";action="重新部署";
-                    detail="按 Win + 空格切到达达或小狼毫，按 F4 选「达达DaDa · 万象拼音」。输入 hello 按空格选英文，输入 nihao 再按句号即可打出「你好。」";
+                    detail="按 Win + 空格切到达达或小狼毫，按 F4 选「达达DaDa · 万象拼音」。输入 ni，用数字 1 到 7 选词，按 = 翻到下一页，按 - 返回上一页。";
                     break;
                 default:
                     title="暂时无法检测输入法";action="重新检测";
@@ -235,7 +235,7 @@ namespace DaDa {
                     if(!Confirm("将达达添加的配置改名存档，恢复原来的空文件，随后重新部署。小狼毫和用户词库会保留。继续吗？"))return;
                     await Task.Run(()=>Weasel.Restore(root));
                 }else if(ime==ImeState.Legacy||ime==ImeState.InputUpdate){
-                    string change=ime==ImeState.Legacy?"添加万象拼音并更新输入规则":"更新英文候选、中文标点和简繁切换";
+                    string change=ime==ImeState.Legacy?"添加万象拼音并更新输入规则":"更新候选数量、翻页和标点规则";
                     if(!Confirm("将旧版达达配置存档，"+change+"并重新部署？\n\n"+root+"\n\n原有用户词库会保留。发现个人修改时将停止升级。"))return;
                     Txt("RimeStatus").Text="正在存档配置并更新输入规则…";
                     await Task.Run(()=>Weasel.Upgrade(root));

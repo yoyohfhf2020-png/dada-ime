@@ -2,16 +2,20 @@
 <h1 align="center">达达DaDa</h1>
 <p align="center">基于小狼毫（Rime / Weasel）的 Windows AI 输入法</p>
 <p align="center">
-  <a href="https://github.com/yoyohfhf2020-png/dada-ime/releases/latest/download/DaDa-Windows-x64.exe"><strong>⬇ 下载达达DaDa 2.4.1 · Windows x64 离线安装包</strong></a>
+  <a href="https://github.com/yoyohfhf2020-png/dada-ime/releases/latest/download/DaDa-Windows-x64.exe"><strong>⬇ 下载达达DaDa 2.4.2 · Windows x64 离线安装包</strong></a>
   &nbsp; · &nbsp; <a href="https://github.com/yoyohfhf2020-png/dada-ime/releases/latest">版本说明</a>
   &nbsp; · &nbsp; <a href="https://github.com/yoyohfhf2020-png/dada-ime/releases/latest/download/SHA256SUMS.txt">SHA-256 校验值</a>
 </p>
 
 **一个 EXE 就能安装 Windows 输入法。** 内置[小狼毫 0.17.4](https://github.com/rime/weasel/tree/0.17.4)（[源码与构建说明](THIRD_PARTY.md)）和 [amzxyz 等贡献者的万象拼音 Lite v18.4.0 词库](https://github.com/amzxyz/rime-wanxiang/releases/tag/v18.4.0)（七张中文词表和英文词表，[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）。安装、打字、离线查词和简繁转换无需联网。
 
-## 2.4.1 新功能 · 翻译 API
+## 2.4.2 · 每行 7 个候选，恢复小狼毫标点候选
 
-**从 2.3.0 或 2.4.0 升级**，右键托盘的蓝白 DA 图标选择「退出」，再运行新版 EXE。已有输入法方案和已保存的 API 配置可以继续使用，无需重新部署小狼毫。2.4.1 修复了部分 Windows 环境中「获取模型」和「测试连接」因 HTTPS 初始化失败而无法连接的问题。
+输入 `ni`，用数字 **1 到 7** 选词，按 `-` 上一页、`=` 下一页。按 `/` 后用空格选半角斜杠，连按两次 `/` 再按空格选顿号。
+
+从 2.2.0 至 2.4.1 升级时，先从托盘退出旧版。运行 2.4.2 后点 **更新输入规则**，等待小狼毫重新部署。用户词库、简繁偏好和翻译 API 配置会保留。按键示例见[中文输入](#中文输入)。
+
+## 翻译 API
 
 **用自己的 API 翻译长句或拼音候选。** 右键托盘的 **DA** 图标，选择 **配置翻译 API**。支持 [DeepSeek](https://api-docs.deepseek.com/zh-cn/)、[通义千问](https://help.aliyun.com/zh/model-studio/get-api-key)、智谱 GLM、豆包、硅基流动、OpenAI、Google Gemini、OpenRouter 和自定义 OpenAI 兼容服务。
 
@@ -23,16 +27,18 @@ API 默认关闭。各服务商的密钥和配置由当前 Windows 账户加密�
 
 ## 中文输入
 
-中文模式可直接选择 70,640 个英文拼写。输入标点时自动确认当前候选，常用中文标点一键上屏。简繁输入可随时切换，从下一个词起生效。
+中文模式可直接选择 70,640 个英文拼写。常用中文标点会随选中的词一起上屏。简繁输入可随时切换，从下一个词起生效。
 
 | 中文模式下的操作 | 结果 |
 | --- | --- |
 | 输入 `gmail` 或 `hello` | 英文排第一，空格确认，中文候选仍可选。`you`、`women` 等与拼音重合的词保留中文首选。 |
 | 输入 `nihao.` 或 `hello!` | 直接上屏「你好。」或「hello！」，无需另外选择标点。按 **Ctrl + .** 可以改用半角标点。 |
+| 选词与翻页 | 默认每行最多 7 个候选，数字选词、空格确认。候选框打开时，按 `-` 上一页、`=` 下一页。Page Up 和 Page Down 仍可用。 |
+| 输入符号 | 默认中文模式下，单独按 `/ = * # @ ~` 会显示标点候选，半角排第一。按 `+`、`-` 直接输入半角。要在词后输入 `-` 或 `=`，先确认选词。 |
 | 切换打字简繁 | 点面板右下角的简繁按钮，或在「接入与设置」、DA 托盘右键菜单、**F4** 菜单中切换。下一次输入 `wangluo` 即可选「网络」或「網絡」。 |
 
 <p align="center">
-  <img src="docs/setup-2.3.0.png" width="47%" alt="首次启动显示离线安装入口和 gmail 英文候选示例">
+  <img src="docs/setup-2.4.2.png" width="47%" alt="首次启动显示离线安装入口、七个横排候选和翻页按键">
   <img src="docs/panel-2.3.0.png" width="47%" alt="达达面板右下角的简繁输入切换按钮">
 </p>
 
@@ -40,7 +46,7 @@ API 默认关闭。各服务商的密钥和配置由当前 Windows 账户加密�
 
 适用于 Windows 10 / 11 x64，需要 .NET Framework 4.8。程序未签名，请核对下载来源和 SHA-256。建议将 EXE 放在固定位置。**升级时先右键托盘 DA 图标退出旧版**，再双击新版。
 
-1. 首次打开点 **安装输入法**。核对提示，在 Windows 授权窗口允许运行内置的 `weasel-0.17.4.0-installer.exe`。已有小狼毫请点「启用达达方案」。从 2.1.0 升级点「添加万象拼音」，从 2.2.0 升级点「更新输入规则」。首次编译词库可能需要几分钟。
+1. 首次打开点 **安装输入法**。核对提示，在 Windows 授权窗口允许运行内置的 `weasel-0.17.4.0-installer.exe`。已有小狼毫请点「启用达达方案」。从 2.1.0 升级点「添加万象拼音」。提示「更新输入规则」时，点该按钮完成升级。首次编译词库可能需要几分钟。
 2. 显示「输入法已就绪」后，在记事本或聊天框中按 **Win + 空格** 选择 **小狼毫** 或已改名的 **达达DaDa**。按 **F4** 可以选择「达达DaDa · 万象拼音」「达达DaDa · 简体」或「达达DaDa · 繁體」。
 3. 试打 `kuajingdianshang` 选择「跨境电商」。输入 `nihao`，在「你好」还在候选框时按 **Ctrl + Y**，首位会出现 **Hello**。按空格确认英文，选第二项保留中文，再按一次 **Ctrl + Y** 取消英文候选。
 

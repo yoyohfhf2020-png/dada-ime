@@ -15,6 +15,7 @@ namespace DaDa {
         const string Installer="weasel-0.17.4.0-installer.exe";
         const string Digest="cf509534a8f5f8af9c98ed7cbb8f135439f145a8cbe7e50ede42bb5b5ab45c29";
         const string Profile="DaDa.profile";
+        const int InputVersion=3;
         const string Script="DaDa.script",ScriptPrefix="DaDa/1:";
         const string Dictionary="dada_wanxiang.dict.yaml",Schema="dada_wanxiang.schema.yaml";
         static readonly string[] Patches={"luna_pinyin.custom.yaml","luna_pinyin_simp.custom.yaml","default.custom.yaml","weasel.custom.yaml"};
@@ -70,7 +71,7 @@ namespace DaDa {
             string build=Path.Combine(root,"build"),list=Path.Combine(build,"default.yaml");
             string patch=Path.Combine(root,"luna_pinyin.custom.yaml");
             if(File.Exists(Path.Combine(root,Schema))&&File.Exists(patch)&&
-               (!File.ReadAllText(patch).Contains("\"dada/input_version\": 2")||
+               (!File.ReadLines(patch).Any(line=>line.Trim()=="\"dada/input_version\": "+InputVersion)||
                 !File.Exists(Path.Combine(root,Script))))return ImeState.InputUpdate;
             if(!File.Exists(list)||!File.Exists(Path.Combine(root,"DaDa.channel"))||
                !File.Exists(Path.Combine(root,@"lua\dada.lua")))return ImeState.Pending;
@@ -89,7 +90,7 @@ namespace DaDa {
                    !Regex.IsMatch(yaml,"(?m)^  channel: \"?"+channel+"\"?\\r?$"))continue;
                 if(entry.Groups[1].Value!="dada_wanxiang"){legacy=true;continue;}
                 if(yaml.Contains("dictionary: dada_wanxiang")&&yaml.Contains("simplifier@dada_traditional")&&
-                   Regex.IsMatch(yaml,@"(?m)^  input_version: 2\r?$")&&
+                   Regex.IsMatch(yaml,@"(?m)^  input_version: "+InputVersion+@"\r?$")&&
                    File.Exists(Path.Combine(build,"dada_wanxiang.table.bin"))&&
                    File.Exists(Path.Combine(build,"dada_wanxiang.prism.bin")))return ImeState.Ready;
             }
@@ -198,12 +199,12 @@ namespace DaDa {
             }
             var moved=new List<string>();
             var made=new List<string>();
-            // Only expand the F4 menu when we own default.custom.yaml. A personal
-            // default keeps its own paging rules, including the candidate count.
+            // F4 and the three candidate menus have separate page sizes. Leave
+            // personal defaults untouched when DaDa doesn't own the schema list.
             if(entries.ContainsKey("default.custom.yaml")){
                 const string patch="luna_pinyin.custom.yaml";
                 entries[patch]=Assets.Utf8.GetBytes(Assets.Utf8.GetString(entries[patch])
-                    .Replace("# DADA_CANDIDATE_PAGE","\"menu/page_size\": 5"));
+                    .Replace("# DADA_CANDIDATE_PAGE","\"menu/page_size\": 7"));
             }
             string id=Guid.NewGuid().ToString("N");
             string suffix=".before-"+id;

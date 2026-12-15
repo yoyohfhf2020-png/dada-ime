@@ -49,13 +49,17 @@ commit = bind('GetCommit',I,SID,POINTER(Commit))
 free_commit = bind('FreeCommit',I,POINTER(Commit))
 context = bind('GetContext',I,SID,POINTER(Context))
 free = bind('FreeContext',I,POINTER(Context))
-def snapshot():
+def page_state():
     c = Context(sizeof(Context)-4)
     assert context(s,byref(c))
     items = [(c.menu.items[i].text.decode(), (c.menu.items[i].note or b'').decode()) for i in range(c.menu.count)]
     preedit = (c.comp.preedit or b'').decode()
+    number, last = c.menu.number, bool(c.menu.last)
     free(byref(c))
-    return preedit, items
+    return preedit, items, number, last
+
+def snapshot():
+    return page_state()[:2]
 
 def read():
     preedit, items = snapshot()
@@ -141,48 +145,121 @@ def check_mixed_input(traditional):
     assert typein("xi'an ")=='西安'
     print('PASS English matches, Chinese ranking, editing and pinyin delimiter',flush=True)
 
+def check_paging():
+    def page(key, expected):
+        code = ord(key) if isinstance(key, str) else key
+        assert process(s,code,0) and get()==''
+        state = page_state()
+        assert state[1] and state[2]==expected, (key,expected,state)
+        process(s,code,1<<30)
+        assert get()=='' and page_state()==state
+        return state
+
+    # The two Luna schemas share learning. Keep these selections away from the ranking fixtures.
+    for n in range(1,8):
+        assert typein('mi')==''
+        choices=snapshot()[1]
+        assert len(choices)==7
+        assert process(s,ord(str(n)),0) and get()==choices[n-1][0] and snapshot()==('',[])
+    assert typein('mi')==''
+    first = page_state()
+    assert len(first[1])==7 and first[2:]==(0,False) and page('-',0)==first
+    second = page('=',1)
+    assert len(second[1])==7 and first[1]!=second[1]
+    page('=',2)
+    assert page('-',1)==second and page('-',0)==first
+    assert page(0xff56,1)==second and page(0xff55,0)==first  # Page Down, Page Up
+    assert page('=',1)==second
+    assert process(s,ord('7'),0) and get()==second[1][6][0] and snapshot()==('',[])
+    assert typein('-= ')=='-=' and snapshot()==('',[])
+
+    assert typein('mi')==''
+    state = page_state()
+    while not state[3]:
+        assert state[2]<100
+        state = page('=',state[2]+1)
+    assert page('=',state[2])==state
+    assert process(s,32,0) and get()==state[1][0][0] and snapshot()==('',[])
+
+    # Comma and period commit the selected word even after moving off page one.
+    for key,mark in [(',', '，'), ('.', '。')]:
+        assert typein('mi')==''
+        current = page('=',1)[1][0][0]
+        assert process(s,ord(key),0) and get()==current+mark and snapshot()==('',[])
+    assert typein('gmail')==''
+    page('=',1)
+    assert page('-',0)[1][0][0]=='gmail'
+    assert process(s,ord('+'),1) and get()=='gmail+' and snapshot()==('',[])
+    assert typein('nihao')=='' and ctrl_y()
+    page('=',1)
+    assert page('-',0)[1][0][0]=='Hello'
+    assert process(s,32,0) and get()=='Hello' and snapshot()==('',[])
+    print('PASS -/= paging, seven candidates, seventh selection, page boundaries and translated candidates',flush=True)
+
 def check_punctuation():
-    # Use the same shifted ASCII keysyms Weasel sends to librime.
-    plain = {',':'，','.':'。',';':'；','/':'／','\\':'、','[':'【',']':'】',
-             '-':'－','=':'＝',chr(96):'·',"'":'‘'}
-    shifted = {'!':'！','?':'？',':':'：','(':'（',')':'）','{':'｛','}':'｝',
-               '<':'《','>':'》','~':'～','|':'｜','@':'＠','#':'＃','$':'￥',
-               '%':'％','^':'……','&':'＆','*':'＊','_':'——','+':'＋','"':'“'}
-    assert len(plain)+len(shifted)==32
-    for mod,marks in [(0,plain),(1,shifted)]:
-        for key,mark in marks.items():
-            if mod: process(s,0xffe1,0)  # Shift_L down
-            assert process(s,ord(key),mod)
-            assert get()==mark and snapshot()==('',[]), (key,mark,snapshot())
-            process(s,ord(key),mod | (1<<30))
-            if mod: process(s,0xffe1,mod | (1<<30))
-            assert not get_option(s,b'ascii_mode'), key
-            assert get()=='' and snapshot()==('',[])
+    # Cover all 32 punctuation keys with Weasel's shifted keysyms.
+    direct = {',':'，','.':'。',';':'；','-':'-',"'":'‘','!':'！','?':'？',':':'：',
+              '(':'（',')':'）','^':'……','&':'&','_':'——','+':'+','"':'“'}
+    # The normal slash order is adjusted. Other alternatives come from symbols.yaml.
+    menus = {'/':'/、､／÷','\\':'、\\＼','[':'「【〔［〚〘',']':'」】〕］〛〙',
+             '=':'=々〃',chr(96):chr(96)+'‵‶‷′″‴','{':'『〖｛','}':'』〗｝',
+             '<':'《〈«‹⟨˂˱','>':'》〉»›⟩˃˲','~':'~～˜˷ⸯ≈≋','|':'·・|｜§¦‖',
+             '@':'@©®℗','#':'#№','$':'￥$€£¥¢¤','%':'%％°℃‰‱℉','*':'*＊·・×※❂'}
+    assert len(direct.keys() | menus.keys())==32
+    for key in [*direct,*menus]:
+        mod = 0 if key in ",.;/\\[]-='" + chr(96) else 1
+        if mod: process(s,0xffe1,0)  # Shift_L down
+        assert process(s,ord(key),mod)
+        output=get()
+        process(s,ord(key),mod | (1<<30))
+        if mod: process(s,0xffe1,mod | (1<<30))
+        assert not get_option(s,b'ascii_mode') and get()=='', key
+        if key in menus:
+            state=snapshot()
+            assert output=='' and [text for text,_ in state[1]]==list(menus[key]), (key,state)
+            assert ctrl_y() and snapshot()==state  # Do not translate punctuation.
+            assert process(s,32,0) and get()==menus[key][0], key
+        else:
+            assert output==direct[key], (key,output)
+        assert snapshot()==('',[]), key
     assert typein("'\"")=='’”'
     for keys,want in [('nihao.','你好。'),('nihao,','你好，'),('hello!','hello！'),
-                      ('gmail?','gmail？'),('nihao/','你好／'),('nihao-','你好－'),
-                      ('nihao=','你好＝'),('nihao[','你好【'),('nihao1.','你好。'),
-                      ('"nihao"','“你好”'),("'nihao'",'‘你好’'),('3.14','3.14')]:
+                      ('gmail?','gmail？'),('nihao/ ','你好/'),('nihao -','你好-'),
+                      ('nihao1= ','你好='),('nihao[2','你好【'),('nihao1.','你好。'),
+                      ('nihao+','你好+'),('nihao*5','你好×'),('nihao#2','你好№'),
+                      ('nihao~2','你好～'),('nihao @2','你好©'),('// ','、'),
+                      ('1/ 2+3-2* 1= 1.5','1/2+3-2*1=1.5'),
+                      ('"nihao"','“你好”'),("'nihao '",'‘你好’'),('3.14','3.14')]:
         got=typein(keys)
         assert got==want and snapshot()==('',[]), (keys,got,snapshot())
+    assert typein('/fh')=='' and snapshot()[1][0][0]=='©'
+    first=page_state()
+    assert process(s,ord('='),0) and get()=='' and page_state()[2]==1
+    assert process(s,ord('-'),0) and get()=='' and page_state()==first
+    assert process(s,ord('7'),0) and get()==first[1][6][0] and snapshot()==('',[])
+    assert typein('/1')=='' and snapshot()[1][0][0]=='一'
+    assert process(s,0xff1b,0) and get()=='' and snapshot()==('',[])
     typein('nihao')
     assert ctrl_y() and process(s,ord('!'),1) and get()=='Hello！'
     typein('hao')
     second=snapshot()[1][1][0]
     assert process(s,0xff54,0) and process(s,ord('.'),0) and get()==second+'。'
-    for address in ('hello@example.com','linming@example.com','www.example.com','https://example.com'):
+    for address in ('hello@example.com','linming@example.com','www.example.com','https://example.com',
+                    'me@example-site.com','https://example.com/~me?q=a-b#test'):
         assert typein(address)==''
         assert snapshot()[1]==[] and process(s,0xff0d,0) and get()==address
     assert process(s,ord('.'),4) and get_option(s,b'ascii_punct')
-    assert typein('nihao.!?[]')=='你好.!?[]'
+    assert typein('nihao.!?[]/=+-*#@~')=='你好.!?[]/=+-*#@~' and snapshot()==('',[])
+    assert typein('ni=-')=='' and snapshot()[1] and page_state()[2]==0
+    assert process(s,0xff1b,0) and snapshot()==('',[])
     assert process(s,ord('.'),4) and not get_option(s,b'ascii_punct')
     set_option(s,b'full_shape',1)
-    assert typein('.,[]/')=='。，【】／' and snapshot()==('',[])
+    assert typein('.,/ = +-')=='。，／＝＋－' and snapshot()==('',[])
     set_option(s,b'full_shape',0)
     set_option(s,b'ascii_mode',1)
-    assert typein('hello![]/.,')=='hello![]/.,' and snapshot()==('',[])
+    assert typein('hello![]/=+-*#@~.,')=='hello![]/=+-*#@~.,' and snapshot()==('',[])
     set_option(s,b'ascii_mode',0)
-    print('PASS 32 punctuation keys, selection, direct commit, quotes, decimals, addresses and modes',flush=True)
+    print('PASS 32 punctuation keys, native menus, slash priority, symbol paging, addresses and modes',flush=True)
 
 t=Traits(sizeof(Traits)-4,str(base/'data').encode(),str(test).encode(),b'DaDa',b'DaDa',b'1',b'rime.dada',None,2,b'')
 setup(byref(t))
@@ -191,10 +268,14 @@ try:
     if not (test/'build/default.yaml').exists():
         if maint(1): join()
         print('weasel',deploy(b'weasel.yaml',b'config_version'),flush=True)
+    style = (test/'build/weasel.yaml').read_text(encoding='utf-8').splitlines()
+    assert '  horizontal: true' in style and '    max_width: 0' in style
+    print('PASS single horizontal Weasel row',flush=True)
     for name in ['dada_wanxiang','luna_pinyin_simp','luna_pinyin']:
         yaml = (test / 'build' / (name + '.schema.yaml')).read_text(encoding='utf-8')
         assert '  icon: DaDa.ico' in yaml and '  ascii_icon: DaDa.ico' in yaml
-        assert '  input_version: 2' in yaml
+        assert '  input_version: 3' in yaml.splitlines()
+        assert '  page_size: 7' in yaml.splitlines()
     s=create()
     assert s
     for scheme in [b'dada_wanxiang', b'luna_pinyin_simp', b'luna_pinyin']:
@@ -203,6 +284,7 @@ try:
         assert select(s,scheme)
         check_mixed_input(scheme==b'luna_pinyin')
         check_punctuation()
+        check_paging()
         if scheme == b'dada_wanxiang':
             for keys, word in [('wanxiangpinyin','万象拼音'), ('kuajingdianshang','跨境电商'),
                                ('dayuyanmoxing','大语言模型')]:

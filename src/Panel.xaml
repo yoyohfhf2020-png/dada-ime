@@ -264,21 +264,36 @@
         </Grid.RowDefinitions>
         <StackPanel>
           <TextBlock Name="InstallTitle" FontSize="25" FontWeight="Bold" Text="安装 Windows 输入法"/>
-          <TextBlock Margin="0,7,0,0" Foreground="#445A7D" Text="中文模式直接选英文，中文标点一键上屏。按 Ctrl + Y 翻译拼音候选。"/>
+          <TextBlock Margin="0,7,0,0" Foreground="#445A7D" Text="中文模式可选英文和标点，用数字 1 到 7 选词。按 Ctrl + Y 翻译候选。"/>
         </StackPanel>
         <Border Grid.Row="1" Background="#F1F5FF" CornerRadius="13" Padding="19,14,19,16" Margin="0,21,0,0">
           <StackPanel>
             <DockPanel>
-              <TextBlock DockPanel.Dock="Right" Text="中文模式 · 候选示例" Foreground="#62759B" FontSize="12" VerticalAlignment="Center"/>
-              <TextBlock Text="gmail" FontSize="19" FontWeight="SemiBold"/>
+              <TextBlock DockPanel.Dock="Right" Text="候选示例　 - 上一页　 = 下一页" Foreground="#526A92" FontSize="12" VerticalAlignment="Center"/>
+              <TextBlock Text="ni" FontSize="19" FontWeight="SemiBold"/>
             </DockPanel>
-            <StackPanel Orientation="Horizontal" Margin="0,11,0,0">
-              <Border Background="#1752F3" CornerRadius="8" Padding="13,7">
-                <TextBlock Foreground="White" FontSize="17"><Run FontSize="13">1&#x2002;</Run><Run FontWeight="SemiBold">gmail</Run></TextBlock>
+            <UniformGrid Name="CandidatePreview" Columns="7" Rows="1" Margin="0,11,0,0">
+              <UniformGrid.Resources>
+                <Style TargetType="TextBlock">
+                  <Setter Property="FontSize" Value="17"/>
+                  <Setter Property="VerticalAlignment" Value="Center"/>
+                  <Setter Property="HorizontalAlignment" Value="Center"/>
+                </Style>
+                <Style x:Key="CandidateNumber" TargetType="Run">
+                  <Setter Property="FontSize" Value="13"/>
+                  <Setter Property="Foreground" Value="#526A92"/>
+                </Style>
+              </UniformGrid.Resources>
+              <Border Background="#1752F3" CornerRadius="8" Padding="0,7">
+                <TextBlock Foreground="White" FontWeight="SemiBold"><Run FontSize="13">1&#x2002;</Run>你</TextBlock>
               </Border>
-              <TextBlock VerticalAlignment="Center" Margin="21,0,0,0" FontSize="17"><Run Foreground="#62759B" FontSize="13">2&#x2002;</Run>购买了</TextBlock>
-              <TextBlock VerticalAlignment="Center" Margin="24,0,0,0" FontSize="17"><Run Foreground="#62759B" FontSize="13">3&#x2002;</Run>购买力</TextBlock>
-            </StackPanel>
+              <TextBlock><Run Style="{StaticResource CandidateNumber}">2&#x2002;</Run>泥</TextBlock>
+              <TextBlock><Run Style="{StaticResource CandidateNumber}">3&#x2002;</Run>ni</TextBlock>
+              <TextBlock><Run Style="{StaticResource CandidateNumber}">4&#x2002;</Run>拟</TextBlock>
+              <TextBlock><Run Style="{StaticResource CandidateNumber}">5&#x2002;</Run>腻</TextBlock>
+              <TextBlock><Run Style="{StaticResource CandidateNumber}">6&#x2002;</Run>逆</TextBlock>
+              <TextBlock><Run Style="{StaticResource CandidateNumber}">7&#x2002;</Run>尼</TextBlock>
+            </UniformGrid>
           </StackPanel>
         </Border>
         <ScrollViewer Grid.Row="2" Margin="0,20,0,15" VerticalScrollBarVisibility="Auto">

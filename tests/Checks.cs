@@ -15,6 +15,21 @@ namespace DaDa {
             if(!yes)throw new Exception("FAIL "+test);
             Console.WriteLine("PASS "+test);
         }
+        static void PreviousProfile(string root,string channel,string version){
+            var files=new[]{"DaDa.ico","DaDa.channel",@"lua\dada.lua","luna_pinyin.custom.yaml",
+                "luna_pinyin_simp.custom.yaml","default.custom.yaml","weasel.custom.yaml"}.ToList();
+            if(version!="2.1.0")files.AddRange(new[]{"dada_wanxiang.dict.yaml","dada_wanxiang.schema.yaml"});
+            var record=new System.Text.StringBuilder().AppendLine(Guid.NewGuid().ToString("N"));
+            foreach(string name in files){
+                string content="managed "+version;
+                if(name=="DaDa.channel")content=channel;
+                if(name=="luna_pinyin.custom.yaml"&&version=="2.4.1")content="patch:\n  \"dada/input_version\": 2\n";
+                byte[] bytes=Assets.Utf8.GetBytes(content);
+                Assets.Create(Path.Combine(root,name),bytes);
+                record.AppendLine(name+"\t"+Assets.Hash(bytes)+"\tnew");
+            }
+            Assets.Create(Path.Combine(root,"DaDa.profile"),Assets.Utf8.GetBytes(record.ToString()));
+        }
         static void Shot(Window window,string path){
             window.UpdateLayout();
             window.Dispatcher.Invoke(DispatcherPriority.ApplicationIdle,new Action(()=>{}));
@@ -95,14 +110,7 @@ namespace DaDa {
                 try{Weasel.InstallTo(personal,channel);}catch(IOException){blocked=true;}
                 Require(blocked&&File.ReadAllText(personalMode)=="unrelated"&&!Weasel.Enabled(personal),"preserve unrelated mode file");
                 string old=Path.Combine(qa,"legacy");
-                string[] oldFiles={"DaDa.ico","DaDa.channel",@"lua\dada.lua","luna_pinyin.custom.yaml","luna_pinyin_simp.custom.yaml","default.custom.yaml","weasel.custom.yaml"};
-                var record=new System.Text.StringBuilder().AppendLine(Guid.NewGuid().ToString("N"));
-                foreach(string name in oldFiles){
-                    byte[] bytes=Assets.Utf8.GetBytes(name=="DaDa.channel"?channel:"old");
-                    Assets.Create(Path.Combine(old,name),bytes);
-                    record.AppendLine(name+"\t"+Assets.Hash(bytes)+"\tnew");
-                }
-                Assets.Create(Path.Combine(old,"DaDa.profile"),Assets.Utf8.GetBytes(record.ToString()));
+                PreviousProfile(old,channel,"2.1.0");
                 var collision=Path.Combine(old,"dada_wanxiang.dict.yaml");
                 Assets.Create(collision,Assets.Utf8.GetBytes("personal"));
                 blocked=false;
@@ -112,15 +120,9 @@ namespace DaDa {
                 Weasel.Upgrade(old);
                 Require(Weasel.Channel(old)==channel&&File.Exists(collision)&&Directory.GetFiles(old,"DaDa.profile.disabled-*").Length==1,"upgrade 2.1 profile");
                 var previous=Path.Combine(qa,"previous");
-                record=new System.Text.StringBuilder().AppendLine(Guid.NewGuid().ToString("N"));
-                foreach(string name in oldFiles.Concat(new[]{"dada_wanxiang.dict.yaml","dada_wanxiang.schema.yaml"})){
-                    byte[] bytes=Assets.Utf8.GetBytes(name=="DaDa.channel"?channel:"managed 2.2.0");
-                    Assets.Create(Path.Combine(previous,name),bytes);
-                    record.AppendLine(name+"\t"+Assets.Hash(bytes)+"\tnew");
-                }
+                PreviousProfile(previous,channel,"2.2.0");
                 var userData=Path.Combine(previous,"dada_wanxiang.userdb","fixture");
                 Assets.Create(userData,Assets.Utf8.GetBytes("unchanged"));
-                Assets.Create(Path.Combine(previous,"DaDa.profile"),Assets.Utf8.GetBytes(record.ToString()));
                 Require(Weasel.Inspect(previous,true,true,false)==ImeState.InputUpdate,"detect prior Wanxiang input rules");
                 var collisionMode=Path.Combine(previous,"DaDa.script");
                 Assets.Create(collisionMode,Assets.Utf8.GetBytes("unrelated"));
@@ -135,6 +137,14 @@ namespace DaDa {
                     "upgrade 2.2 profile and wait for deployment");
                 Weasel.Restore(previous);
                 Require(!Weasel.Enabled(previous)&&File.ReadAllText(userData)=="unchanged","restore after input upgrade");
+                var rules=Path.Combine(qa,"rules-v2");
+                PreviousProfile(rules,channel,"2.4.1");
+                Assets.Create(Path.Combine(rules,"DaDa.script"),Assets.Utf8.GetBytes("DaDa/1:T"));
+                Require(Weasel.Inspect(rules,true,true,false)==ImeState.InputUpdate,"detect 2.3 to 2.4.1 punctuation rules");
+                Weasel.Upgrade(rules);
+                Require(Weasel.Channel(rules)==channel&&Weasel.InputScript(rules)=='T'&&
+                    Directory.GetFiles(rules,"DaDa.profile.disabled-*").Length==1&&
+                    Weasel.Inspect(rules,true,true,false)==ImeState.Pending,"upgrade paging rules and retain channel and script");
                 var app=new Application{ShutdownMode=ShutdownMode.OnExplicitShutdown};
                 SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(app.Dispatcher));
                 var p=new App();p.inspect=root=>ImeState.Missing;p.Load();
@@ -143,13 +153,16 @@ namespace DaDa {
                 p.win.Show();p.State(false,"离线词典");
                 p.OpenPage();
                 Shot(p.win,Path.Combine(qa,"setup.png"));
+                var preview=p.Ui<System.Windows.Controls.Primitives.UniformGrid>("CandidatePreview");
+                Require(preview.Rows==1&&preview.Columns==7&&preview.Children.Count==7,"seven-candidate preview");
                 Require(p.Ui<Grid>("Welcome").IsVisible&&!p.Ui<Grid>("Body").IsVisible&&
                     p.Txt("InstallStatus").Text.Contains("离线安装")&&!Directory.Exists(Assets.Root),"first launch without writes");
                 p.RenderProfile(ImeState.Disabled);
                 Require((string)p.Btn("Install").Content=="打开语言设置"&&p.Btn("Refresh").IsVisible,"disabled keyboard recovery");
                 p.RenderProfile(ImeState.InputUpdate);
                 Shot(p.win,Path.Combine(qa,"upgrade.png"));
-                Require((string)p.Btn("Install").Content=="更新输入规则","input update instructions");
+                Require((string)p.Btn("Install").Content=="更新输入规则"&&p.Txt("InstallStatus").Text.Contains("翻到下一页")&&
+                    p.Txt("InstallStatus").Text.Contains("标点候选"),"input update instructions");
                 p.RenderProfile(ImeState.Ready);
                 Shot(p.win,Path.Combine(qa,"ready.png"));
                 Require(p.Txt("InstallStatus").Text.Contains("Win + 空格"),"ready instructions");
