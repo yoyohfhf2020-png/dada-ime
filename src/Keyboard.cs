@@ -11,10 +11,11 @@ using Microsoft.Win32;
 
 namespace DaDa {
     internal static class Keyboard {
-        internal const string Version="2.5.0";
+        internal const string Version="2.5.1", PreviousVersion="2.5.0";
         internal const string Product="达达DaDa";
         internal const string MachineKey=@"SOFTWARE\DaDaIME";
         internal const string Client="DaDa.exe", Host="DaDaInput.exe", Tools="DaDaTools.exe";
+        const string PreviousHostHash="ae7947f2bbbd7e9c0bd0e3514fe0bc8aef298e0f20d204fa027f19f2724c2c49";
         internal static readonly string Base=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),"DaDaIME");
         internal static readonly string Stock=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),"Rime","weasel-0.17.4");
         internal static readonly string Source=Assembly.GetExecutingAssembly().Location;
@@ -33,12 +34,23 @@ namespace DaDa {
                 return SafeFolderName(name)?Path.Combine(Base,name):null;
             }
         }
-        internal static string Installed(){
+        static string Package(string version){
             string dir=Registered();
-            if(dir==null||!Path.GetFileName(dir).StartsWith(Version+"-",StringComparison.Ordinal))return null;
+            if(dir==null||!Path.GetFileName(dir).StartsWith(version+"-",StringComparison.Ordinal))return null;
             foreach(var name in new[]{Client,Host,Tools,"DaDaTip32.dll","DaDaTip64.dll","rime.dll",@"data\default.yaml"})
                 if(!File.Exists(Path.Combine(dir,name)))return null;
             return dir;
+        }
+        internal static string Installed(){return Package(Version);}
+        internal static string Previous(){return Package(PreviousVersion);}
+        // Only hand off or stop components belonging to the released build.
+        // Unrecognized installations, including custom builds, are left alone.
+        internal static bool PreviousFiles(string dir){
+            if(dir==null||!Same(dir,Previous()))return false;
+            return HashFile(Path.Combine(dir,Client))=="998a1230a89c9856b4b6ea51da6b0e9e532ae119db7fae0a79d7797d75f8dfdb"&&
+                HashFile(Path.Combine(dir,Host))==PreviousHostHash&&
+                HashFile(Path.Combine(dir,"DaDaTip32.dll"))=="48c804791293759c498fe6565aa8a2ea492afb1586bb0f90c3c2602b91ea9c53"&&
+                HashFile(Path.Combine(dir,"DaDaTip64.dll"))=="fb234fc3bc98b8cc620d0658f32ed7a3669d5b716cbc273ac04f1a725096e5e4";
         }
         internal static bool IsInstalledCopy(){
             string dir=Installed();
@@ -103,7 +115,9 @@ namespace DaDa {
             bool found=false;
             foreach(var process in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(exe))){
                 using(process)try{
-                    if(process.SessionId==session&&Same(process.MainModule.FileName,Path.Combine(dir,exe)))found=true;
+                    if(process.SessionId!=session)continue;
+                    var module=process.MainModule;
+                    if(module!=null&&Same(module.FileName,Path.Combine(dir,exe)))found=true;
                 }catch(InvalidOperationException){}catch(System.ComponentModel.Win32Exception){}
             }
             return found;
@@ -119,6 +133,17 @@ namespace DaDa {
             }
             throw new IOException("输入服务仍在使用，请稍后重试。");
         }
+        // An interrupted upgrade (or a still-loaded 2.5.0 TIP) can leave
+        // the prior host serving this session after registration has changed.
+        internal static void StopPreviousHost(){
+            foreach(string prior in Directory.EnumerateDirectories(Base,PreviousVersion+"-*")){
+                if(!SafeFolderName(Path.GetFileName(prior))||!Active(prior,Host))continue;
+                string file=Path.Combine(prior,Host);
+                if(((File.GetAttributes(prior)|File.GetAttributes(file))&FileAttributes.ReparsePoint)!=0||
+                   HashFile(file)!=PreviousHostHash)throw new IOException("请先退出旧版输入服务，再重启达达。");
+                Stop(prior,Host);
+            }
+        }
         internal static void Start(bool restart=false){
             string dir=Installed();
             if(dir==null)throw new IOException("请先安装达达输入法。");
@@ -127,6 +152,7 @@ namespace DaDa {
                 Stop(Stock,"WeaselServer.exe");
             }
             if(restart)Stop(dir,Host);
+            if(!Active(dir,Host))StopPreviousHost();
             if(!Active(dir,Host))using(var process=Run(dir,Host,"/ensure")){
                 process.WaitForExit(550);
             }
@@ -137,7 +163,7 @@ namespace DaDa {
                 }
                 Thread.Sleep(450);
             }
-            throw new IOException("输入服务未能连接，请从「输入法工具」重启服务。");
+            throw new IOException("输入服务未能连接，请从「输入法设置」重启服务。");
         }
         internal static void Tool(string args){
             string dir=Installed();

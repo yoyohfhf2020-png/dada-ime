@@ -13,7 +13,6 @@ namespace DaDa {
                 ime==ImeState.Disabled||ime==ImeState.InputUpdate||ime==ImeState.Legacy;}
         }
         void BindInputTools(){
-            Btn("ToolsOpen").Click+=(o,e)=>OpenTools();
             Btn("ToolsBack").Click+=(o,e)=>Options(false);
             Btn("ToolScript").Click+=(o,e)=>ToggleScript();
             Btn("ToolOptions").Click+=(o,e)=>RunTool("settings");
@@ -41,13 +40,8 @@ namespace DaDa {
             }catch{ToolMessage("无法打开文件夹，请检查访问权限。",true);}
         }
         void ToolMessage(string text,bool error=false){
-            Txt("ToolStatus").Foreground=Color(error?"#A23C32":"#476183");
-            Txt("ToolStatus").Text=text;
-        }
-        void ShowTools(){
-            win.Show();win.WindowState=WindowState.Normal;win.Activate();
-            if(installing||apiPending||Ui<Grid>("ApiPage").IsVisible)return;
-            OpenTools();
+            Txt("RimeStatus").Foreground=Color(error?"#A23C32":"#476183");
+            Txt("RimeStatus").Text=text;
         }
         void OpenTools(){
             if(installing)return;
@@ -57,7 +51,7 @@ namespace DaDa {
             Ui<Grid>("Welcome").Visibility=Ui<Grid>("Body").Visibility=Ui<Grid>("Footer").Visibility=
                 Ui<Border>("Options").Visibility=Btn("Setup").Visibility=Btn("Server").Visibility=Visibility.Collapsed;
             Ui<Grid>("ToolsPage").Visibility=Visibility.Visible;
-            ToolMessage(ime==ImeState.Ready?"左键点击任务栏输入状态切换中英文，右键打开本页。":Txt("RimeStatus").Text);
+            ToolMessage(ime==ImeState.Ready?"左键 DA 切换中英文，右键打开主面板。关窗后仍可翻译。":Txt("RimeStatus").Text);
             RenderScript();
         }
         async void RunTool(string action){
@@ -78,7 +72,7 @@ namespace DaDa {
                 ProfileStatus();ConnectPipe();
                 ToolMessage(ime!=ImeState.Ready?Txt("RimeStatus").Text:
                     action=="restart"?"输入服务已重启。":action=="/sync"?"用户资料已同步。":
-                    action=="/deploy"?"部署完成，达达拼音已就绪。":"已返回达达输入法工具。");
+                    action=="/deploy"?"部署完成，达达拼音已就绪。":"已返回达达输入法设置。");
             }catch(IOException e){ToolMessage(e.Message,true);}
              catch{ToolMessage("操作未完成，请检查用户目录权限和运行日志。",true);}
             finally{installing=false;RenderButtons();}

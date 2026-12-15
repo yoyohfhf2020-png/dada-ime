@@ -44,6 +44,11 @@ def isolate(src):
         edit(src / file, lambda data: data.replace('L"WeaselDeployer', 'L"' + tag + 'Deployer'))
     edit(src / "include/WeaselIPC.h", lambda data: data.replace("WeaselIPCWindow_1.0", tag)
          .replace("WeaselNamedPipe", tag))
+    # The isolated keyboard must never wake the real user's WPF panel.
+    edit(src / "WeaselServer/InputHost.cpp", lambda data: data.replace("DaDa.Input.Desktop.2.Open", tag + ".Open"))
+    edit(src / "WeaselTSF/WeaselTSF.h", lambda data: data.replace(
+        "  weasel::Client m_client;", "  weasel::Client m_client;\n public:\n"
+        "  weasel::Client& FixtureClient() { return m_client; }\n private:"))
     shutil.copyfile(HERE / "ButtonFixture.cpp", src / "WeaselTSF/ButtonFixture.cpp")
     with (src / "WeaselTSF/WeaselTSF.def").open("a", encoding="utf-8") as definitions:
         definitions.write("\n    FixtureButton PRIVATE\n")
@@ -68,6 +73,7 @@ def run(work, cache, native, fixture):
         compile_arch(src, work, dist, native / "rime/dist", boost, arch, native)
     for name in ("DaDaInput.exe", "DaDaTip32.dll", "DaDaTip64.dll", "DaDaTools.exe"):
         assert tag.encode("utf-16-le") in (dist / name).read_bytes()
+    assert "DaDa.Input.Desktop.2.Open".encode("utf-16-le") not in (dist / "DaDaInput.exe").read_bytes()
     shutil.copyfile(fixture.parent / "DaDa.Checks.exe", dist / "DaDa.exe")
     shutil.copyfile(fixture / "Keyboard/rime.dll", dist / "rime.dll")
     shutil.copytree(fixture / "Keyboard/data", dist / "data")
@@ -153,17 +159,17 @@ def smoke(dist, probes):
         subprocess.run([host, "/ensure"], check=True, timeout=15, **flags)
         assert server.poll() is None
         for exe in probes:
-            before = set(dist.glob("tools-*.png"))
+            before = set(dist.glob("panel-*.png"))
             check = subprocess.run([exe, dist, "--right-click"], stdout=subprocess.PIPE, timeout=25, **flags)
             print(check.stdout.decode("utf-8", "replace").strip())
             check.check_returncode()
             for attempt in range(100):
-                shots = set(dist.glob("tools-*.png")) - before
+                shots = set(dist.glob("panel-*.png")) - before
                 if shots and all(p.stat().st_size for p in shots):
                     break
                 time.sleep(0.1)
-            assert len(shots) == 1, "Right-click did not open the WPF tools page"
-            print("PASS one WPF tools page for", exe.parent.name)
+            assert len(shots) == 1, "Right-click did not open the WPF main page"
+            print("PASS one WPF main page for", exe.parent.name)
         subprocess.run([dist / "DaDaTools.exe", "/deploy"], check=True, timeout=300, **flags)
         assert server.poll() is None, "Unexpected input service exit"
         print("PASS native redeploy with running host")

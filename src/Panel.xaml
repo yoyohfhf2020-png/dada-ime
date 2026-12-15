@@ -57,7 +57,7 @@
           </Button>
           <Border Width="1" Height="17" Background="#DCE5F4" Margin="13,0,8,0"/>
           <Button Name="Minimize" Width="32" Height="32" ToolTip="最小化" Padding="0"><Path Stroke="#52607B" StrokeThickness="1.5" Data="M0 0 H12"/></Button>
-          <Button Name="Close" Width="32" Height="32" ToolTip="收起到托盘 · Esc" Padding="0"><Path Stroke="#52607B" StrokeThickness="1.5" Data="M0 0 L11 11 M0 11 L11 0"/></Button>
+          <Button Name="Close" Width="32" Height="32" ToolTip="隐藏面板，保留翻译和快捷键" AutomationProperties.Name="隐藏面板" Padding="0"><Path Stroke="#52607B" StrokeThickness="1.5" Data="M0 0 L11 11 M0 11 L11 0"/></Button>
         </StackPanel>
       </Grid>
       <Grid Name="Body" Grid.Row="1" Margin="23,0,23,0">
@@ -114,30 +114,13 @@
               <TextBlock Name="ScriptTarget" Text="繁体"/>
             </StackPanel>
           </Button>
-          <Button Name="Help" Padding="6,4" FontSize="13" Content="接入与设置"/>
+          <Button Name="Help" Padding="6,4" FontSize="13" Content="翻译与快捷键"/>
         </StackPanel>
       </Grid>
       <Border Name="Options" Grid.Row="1" Margin="23,0,12,0" Visibility="Collapsed">
         <ScrollViewer VerticalScrollBarVisibility="Auto" Name="SettingsScroll">
           <StackPanel Margin="0,0,9,0" TextElement.FontSize="13">
-            <Border Background="#F2F6FF" CornerRadius="12" Padding="14,9,14,11">
-              <StackPanel>
-                <DockPanel>
-                  <Button Name="Enable" DockPanel.Dock="Right" Background="#1752F3" Foreground="White" Content="安装输入法"/>
-                  <Button Name="Restore" DockPanel.Dock="Right" Content="撤销接入" Margin="0,0,5,0"/>
-                  <TextBlock VerticalAlignment="Center" FontSize="15" FontWeight="SemiBold" Text="Windows 输入法"/>
-                </DockPanel>
-                <TextBlock Name="RimeStatus" Margin="0,6,0,0" TextWrapping="Wrap" Foreground="#425878" LineHeight="20"/>
-                <DockPanel Name="ScriptRow" Margin="0,8,0,0" Visibility="Collapsed">
-                  <Button Name="ScriptSetting" DockPanel.Dock="Right" Foreground="#174ED8" Background="White" BorderBrush="#CCDDFC" Content="切换为繁体" Padding="12,5"/>
-                  <StackPanel VerticalAlignment="Center">
-                    <TextBlock Name="ScriptLabel" FontSize="14" FontWeight="SemiBold" Text="当前输入简体"/>
-                    <TextBlock Foreground="#63728A" FontSize="12" Margin="0,2,0,0" Text="从下一个词起生效，也可按 F4 切换"/>
-                  </StackPanel>
-                </DockPanel>
-                <Button Name="ToolsOpen" Content="输入法工具    ›" HorizontalAlignment="Left" Margin="-7,5,0,0" Padding="7,4" Foreground="#1851D8" Visibility="Collapsed"/>
-              </StackPanel>
-            </Border>
+            <TextBlock Text="翻译与快捷键" FontSize="21" FontWeight="Bold" Margin="1,0,0,5"/>
             <Border Margin="0,10,0,0" Padding="14,10" CornerRadius="12" BorderBrush="#D6E3FF" BorderThickness="1">
               <DockPanel>
                 <Button Name="ApiOpen" DockPanel.Dock="Right" VerticalAlignment="Center" Content="配置 API" Padding="13,6" Margin="10,0,0,0" Background="#1752F3" Foreground="White"/>
@@ -172,7 +155,7 @@
             <TextBlock Name="Keys" TextWrapping="Wrap" Foreground="#465B78" Margin="2,9,0,2" LineHeight="23"/>
             <Grid Margin="0,9,0,2">
               <Button Name="Licenses" HorizontalAlignment="Left" Background="#F1F5FC" Content="开源许可"/>
-              <Button Name="Quit" HorizontalAlignment="Right" Foreground="#A13D40" Content="退出面板"/>
+              <Button Name="Quit" HorizontalAlignment="Right" Foreground="#A13D40" Content="退出后台" ToolTip="停止 AI 翻译和快捷键。拼音输入仍可使用。"/>
             </Grid>
           </StackPanel>
         </ScrollViewer>
@@ -274,10 +257,11 @@
         </Grid.RowDefinitions>
         <DockPanel>
           <Button Name="ToolsBack" Content="返回面板" DockPanel.Dock="Right" Background="Transparent" Padding="6,4" Margin="0" Foreground="#1851D8"/>
-          <TextBlock FontSize="21" FontWeight="Bold" VerticalAlignment="Center" Text="输入法工具"/>
+          <TextBlock FontSize="21" FontWeight="Bold" VerticalAlignment="Center" Text="输入法设置"/>
         </DockPanel>
         <Border Grid.Row="1" CornerRadius="12" Padding="15,11" Margin="0,14,0,10" Background="#EEF4FF">
           <DockPanel>
+            <Button Name="Enable" DockPanel.Dock="Right" Background="#1752F3" Foreground="White" Padding="12,6" Margin="8,0,0,0" VerticalAlignment="Center" Visibility="Collapsed"/>
             <Button Name="ToolScript" DockPanel.Dock="Right" Padding="14,6" Margin="8,0,0,0" VerticalAlignment="Center" Foreground="White" Background="#1752F3" Content="切换为繁体"/>
             <StackPanel>
               <TextBlock Name="ToolState" FontSize="15" FontWeight="SemiBold" Text="达达DaDa · 万象拼音"/>
@@ -303,9 +287,10 @@
             </UniformGrid>
           </StackPanel>
         </ScrollViewer>
-        <TextBlock Name="ToolStatus" Grid.Row="3" Margin="1,7,0,7" TextWrapping="Wrap" LineHeight="19" FontSize="13" Foreground="#476183"/>
+        <TextBlock Name="RimeStatus" Grid.Row="3" Margin="1,7,0,7" TextWrapping="Wrap" LineHeight="19" FontSize="13" Foreground="#476183"/>
         <DockPanel Grid.Row="4">
           <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+            <Button Name="Restore" Content="撤销接入" Background="Transparent" Padding="5,4" Margin="4,0" Foreground="#9A3D43" FontSize="13" Visibility="Collapsed"/>
             <Button Name="ToolGuide" Content="使用指南" Background="Transparent" Padding="5,4" Margin="4,0" FontSize="13"/>
             <Button Name="ToolFeedback" Content="反馈问题" Background="Transparent" Padding="5,4" Margin="4,0" FontSize="13"/>
             <Button Name="ToolUpdate" Content="检查更新" Background="Transparent" Padding="5,4" Margin="4,0" FontSize="13"/>

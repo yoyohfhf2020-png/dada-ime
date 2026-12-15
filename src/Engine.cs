@@ -289,7 +289,7 @@ namespace DaDa {
                     }else{
                         if(model==null){
                             if(api!=null)return Answer.Fail(candidate?"未启用 API 候选，请在翻译 API 中勾选 Ctrl + Y":"未启用 API 快捷翻译，请在翻译 API 中勾选快捷翻译");
-                            return Answer.Fail("词典未收录，请在「接入与设置」配置翻译 API 或本机 AI");
+                            return Answer.Fail("词典未收录，请在「翻译与快捷键」配置翻译 API 或本机 AI");
                         }
                         output=LocalAI.Translate(model,text,toEnglish,candidate);
                         provider="本机 AI";

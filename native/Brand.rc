@@ -1,4 +1,4 @@
-// DaDa 2.5.0. Shared resources for the input service and both TSF clients.
+// DaDa 2.5.1. Shared resources for the input service and both TSF clients.
 #pragma code_page(65001)
 #include <windows.h>
 #include "../include/resource.h"
@@ -12,13 +12,12 @@ IDI_RELOAD ICON "../resource/DA.ico"
 IDI_FULL_SHAPE ICON "../resource/full.ico"
 IDI_HALF_SHAPE ICON "../resource/half.ico"
 
-// The language bar's accessibility menu also routes to the same two pages.
+// A host requesting an accessibility menu has the same single destination.
 IDR_MENU_POPUP MENU
 BEGIN
     POPUP "达达DaDa"
     BEGIN
-        MENUITEM "输入法工具", ID_WEASELTRAY_SETTINGS
-        MENUITEM "翻译面板", ID_DADA_TRANSLATE
+        MENUITEM "打开达达主面板", ID_DADA_PANEL
     END
 END
 

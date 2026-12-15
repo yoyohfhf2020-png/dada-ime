@@ -97,7 +97,7 @@ namespace DaDa {
         void Set(bool x86,string key,string name,object value){
             items.Add(new Item{X86=x86,Key=key,Name=name,Value=value});
         }
-        internal Registration(MachineSettings store,string dir,bool stock){
+        internal Registration(MachineSettings store,string dir,bool stock,string version=Keyboard.Version,bool relocate=false){
             machine=store;
             string app=Path.Combine(dir,Keyboard.Client),quoted="\""+app+"\"";
             // For a migration keep the original application's uninstall slot so
@@ -105,7 +105,7 @@ namespace DaDa {
             string entry=stock?OldEntry:Entry;
             Set(stock,entry,"DisplayName",Keyboard.Product);
             Set(stock,entry,"DisplayIcon",quoted+",0");
-            Set(stock,entry,"DisplayVersion",Keyboard.Version);
+            Set(stock,entry,"DisplayVersion",version);
             Set(stock,entry,"InstallLocation",dir);
             Set(stock,entry,"Publisher","DaDa");
             Set(stock,entry,"URLInfoAbout",Project);
@@ -113,10 +113,10 @@ namespace DaDa {
             Set(stock,entry,"UninstallString",quoted+" --uninstall");
             Set(stock,entry,"NoModify",1);
             Set(stock,entry,"NoRepair",1);
-            if(stock){
-                Set(false,Startup,"WeaselServer",null);
-                // Only the already verified 0.17.4 class is upgraded in place.
-                // New installations use DllRegisterServer for both architectures.
+            if(stock)Set(false,Startup,"WeaselServer",null);
+            if(stock||relocate){
+                // Existing TSF profiles keep their enabled/default state.
+                // A fresh install alone needs DllRegisterServer.
                 foreach(bool x86 in new[]{false,true}){
                     Set(x86,Com,"","DaDa");
                     Set(x86,InProc,"",NewTip(dir,x86));
@@ -129,7 +129,7 @@ namespace DaDa {
                     Set(x86,Tip(lang),"IconIndex",0);
                 }
             }
-            Set(false,Startup,"DaDaIME",quoted+" --tray");
+            Set(false,Startup,"DaDaIME",quoted+(version==Keyboard.PreviousVersion?" --tray":" --background"));
             Set(false,Keyboard.MachineKey,"Package",Path.GetFileName(dir));
         }
         internal Dictionary<string,object> Snapshot(){
@@ -139,12 +139,15 @@ namespace DaDa {
         internal bool Matches(){
             return items.All(i=>Object.Equals(machine.Read(i.X86,i.Key,i.Name),i.Value));
         }
-        internal void Write(Dictionary<string,object> values){
+        internal void Validate(Dictionary<string,object> values){
             // The backup contains data only. All keys and value names are fixed
             // by the installer, never taken from a file or command-line argument.
-            if(values.Count!=items.Count||items.Any(i=>!values.ContainsKey(i.Id)||
+            if(values==null||values.Count!=items.Count||items.Any(i=>!values.ContainsKey(i.Id)||
                !(values[i.Id]==null||values[i.Id] is string||values[i.Id] is int)))
                 throw new InvalidDataException("安装记录不完整。");
+        }
+        internal void Write(Dictionary<string,object> values){
+            Validate(values);
             foreach(var i in items){
                 if(!Object.Equals(machine.Read(i.X86,i.Key,i.Name),values[i.Id]))
                     machine.Write(i.X86,i.Key,i.Name,values[i.Id]);
@@ -156,6 +159,13 @@ namespace DaDa {
             var before=Snapshot();
             try{Write(target);finish();}
             catch{Write(before);throw;}
+        }
+        internal static bool PreviousMatches(MachineSettings store,string dir,bool stock){
+            return Keyboard.SafeFolderName(Path.GetFileName(dir))&&
+                Path.GetFileName(dir).StartsWith(Keyboard.PreviousVersion+"-",StringComparison.Ordinal)&&
+                store.Read(!stock,stock?Entry:OldEntry,"UninstallString")==null&&
+                store.Read(true,Startup,"DaDaIME")==null&&
+                MatchesKeyboard(store,dir)&&new Registration(store,dir,stock,Keyboard.PreviousVersion).Matches();
         }
     }
 }

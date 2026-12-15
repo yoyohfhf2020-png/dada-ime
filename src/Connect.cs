@@ -11,17 +11,15 @@ using System.Windows.Controls;
 
 namespace DaDa {
     sealed partial class App {
-        const string UpgradeComplete="已升级到达达统一版。按 Win + 空格选择「达达DaDa」。已打开的程序若仍显示旧菜单，请重新打开该程序，必要时注销后再登录。";
+        const string UpgradeComplete="达达已升级。左键 DA 切换中英文，右键打开主面板。关闭面板后，翻译和快捷键继续运行。";
         readonly HashSet<string> connected=new HashSet<string>();
         bool installing;
         ImeState ime;
         Func<string,ImeState> inspect=Weasel.Inspect;
         void BindSetup(){
             Btn("Script").Click+=(o,e)=>ToggleScript();
-            Btn("ScriptSetting").Click+=(o,e)=>ToggleScript();
             win.Activated+=(o,e)=>RenderScript();
             Btn("Script").MouseEnter+=(o,e)=>RenderScript();
-            Btn("ScriptSetting").MouseEnter+=(o,e)=>RenderScript();
             Btn("Setup").Click+=(o,e)=>{
                 if(installing)return;
                 ProfileStatus();
@@ -35,7 +33,10 @@ namespace DaDa {
             };
             Btn("Refresh").Click+=(o,e)=>{ProfileStatus();ConnectPipe();};
             Btn("Skip").Click+=(o,e)=>Options(false);
-            Btn("Enable").Click+=(o,e)=>ChangeProfile(false);
+            Btn("Enable").Click+=(o,e)=>{
+                if(ime==ImeState.Pending){ProfileStatus();ConnectPipe();}
+                else ChangeProfile(false);
+            };
             Btn("Restore").Click+=(o,e)=>ChangeProfile(true);
             BindInputTools();
             Btn("Scan").Click+=(o,e)=>ScanModels(false);
@@ -92,23 +93,16 @@ namespace DaDa {
             string action=enabled?"切换为"+target:"简繁暂不可用";
             string label=enabled?current+"输入":"简繁输入";
             Btn("Script").Visibility=ready&&Ui<Border>("Options").Visibility!=Visibility.Visible?Visibility.Visible:Visibility.Collapsed;
-            Ui<DockPanel>("ScriptRow").Visibility=ready?Visibility.Visible:Visibility.Collapsed;
             Txt("ScriptCurrent").Text=label;
             Txt("ScriptTarget").Text=enabled?target:"—";
-            Txt("ScriptLabel").Text=enabled?"当前输入"+current:"无法读取简繁设置";
-            Btn("ScriptSetting").Content=action;
             Btn("Script").ToolTip=enabled?action+"输入，从下一个词起生效":action;
             System.Windows.Automation.AutomationProperties.SetName(Btn("Script"),label+"，"+action);
-            Btn("Script").IsEnabled=Btn("ScriptSetting").IsEnabled=enabled;
+            Btn("Script").IsEnabled=enabled;
             Btn("ToolScript").Visibility=ready?Visibility.Visible:Visibility.Collapsed;
             Btn("ToolScript").Content=action;
             Btn("ToolScript").IsEnabled=enabled;
             Txt("ToolState").Text=ready?"达达DaDa · 万象拼音    "+label:"达达DaDa · 输入设置";
-            if(scriptItem!=null){
-                scriptItem.Available=ready;
-                scriptItem.Enabled=enabled;
-                scriptItem.Text=enabled?label+"    "+action:action;
-            }
+
         }
         void ToggleScript(){
             if(ime!=ImeState.Ready||installing)return;
@@ -120,7 +114,7 @@ namespace DaDa {
             finally{RenderScript();}
         }
         void RenderButtons(){
-            foreach(var id in new[]{"Enable","Restore","Install","Refresh","Skip","Setup","ToolsOpen"}.Concat(ToolActions))Btn(id).IsEnabled=!installing;
+            foreach(var id in new[]{"Enable","Restore","Install","Refresh","Skip","Setup"}.Concat(ToolActions))Btn(id).IsEnabled=!installing;
             RefreshApiSummary();
             RenderScript();
         }
@@ -130,11 +124,15 @@ namespace DaDa {
             switch(state){
                 case ImeState.Missing:
                     title="安装达达输入法";action="安装达达";
-                    detail="输入法、万象拼音和翻译面板已打包，可离线安装。安装会添加中文键盘和达达启动项，需要管理员授权。现有输入法会保留。";
+                    detail="离线安装万象拼音和翻译面板，保留现有输入法。添加中文键盘和登录启动项需要管理员授权。左键 DA 切换中英文，右键打开主面板。";
                     break;
                 case ImeState.Migrate:
                     title="升级到达达统一版";action="升级达达";
-                    detail="保留现有词库、输入方案和简繁偏好。升级后，开始菜单和托盘统一使用蓝白 DA，右键输入状态即可打开达达工具。";
+                    detail="保留现有词库、输入方案和简繁偏好。升级后，左键 DA 切换中英文，右键打开达达主面板。";
+                    break;
+                case ImeState.Update:
+                    title="升级达达至 "+Keyboard.Version;action="升级达达";
+                    detail="任务栏只保留一个 DA。左键切换中英文，右键打开主面板。关闭窗口后，打字、翻译和快捷键继续可用。现有词库和设置会保留。";
                     break;
                 case ImeState.Incomplete:
                     title="需要确认现有键盘";action="查看升级说明";
@@ -157,12 +155,12 @@ namespace DaDa {
                     detail="每行最多 7 个候选，按 - 翻到上一页，按 = 翻到下一页。\n保留标点候选，按 / 后用空格选半角斜杠。\n升级会存档旧配置，保留用户词库和简繁偏好。";
                     break;
                 case ImeState.Pending:
-                    title="万象拼音还未生效";action="输入法工具";
-                    detail="打开「输入法工具」重新部署。如有个人方案列表，请在「方案与外观」勾选「达达DaDa · 万象拼音」。";
+                    title="万象拼音还未生效";action="输入法设置";
+                    detail="打开「输入法设置」重新部署。如有个人方案列表，请在「方案与外观」勾选「达达DaDa · 万象拼音」。";
                     break;
                 case ImeState.Ready:
                     title="输入法已就绪";action="重新部署";
-                    detail="按 Win + 空格选「达达DaDa」，按 F4 选择万象拼音。左键点击输入状态切换中英文，右键打开输入法工具。";
+                    detail="按 Win + 空格选「达达DaDa」，按 F4 选择万象拼音。左键 DA 切换中英文，右键打开主面板。";
                     break;
                 default:
                     title="暂时无法检测输入法";action="重新检测";
@@ -170,16 +168,17 @@ namespace DaDa {
                     break;
             }
             Txt("InstallTitle").Text=title;
-            Ui<StackPanel>("SwitchHint").Visibility=state==ImeState.Missing||state==ImeState.Migrate?Visibility.Visible:Visibility.Collapsed;
+            Ui<StackPanel>("SwitchHint").Visibility=state==ImeState.Missing||state==ImeState.Migrate||state==ImeState.Update?Visibility.Visible:Visibility.Collapsed;
+            Txt("RimeStatus").Foreground=Color("#476183");
             Txt("RimeStatus").Text=detail;
-            Btn("Enable").Content=action;
-            Btn("Setup").Content=HasKeyboard?"输入法工具":state==ImeState.Migrate?"升级达达":"安装输入法";
+            Btn("Enable").Content=state==ImeState.Pending?"重新检测":action;
+            Btn("Enable").Visibility=HasKeyboard&&state!=ImeState.Ready?Visibility.Visible:Visibility.Collapsed;
+            Btn("Setup").Content=HasKeyboard?"输入法设置":(state==ImeState.Migrate||state==ImeState.Update)?"升级达达":"安装输入法";
             Btn("Install").Content=state==ImeState.Ready?"试打拼音":action;
             Btn("Skip").Content=state==ImeState.Ready?"打开翻译面板":"先用翻译面板";
             Btn("Restore").Visibility=HasKeyboard&&Weasel.Enabled(Assets.Root)?Visibility.Visible:Visibility.Collapsed;
             Btn("Refresh").Visibility=state==ImeState.Disabled||state==ImeState.Incomplete||state==ImeState.Pending
                 ?Visibility.Visible:Visibility.Collapsed;
-            Btn("ToolsOpen").Visibility=HasKeyboard&&state!=ImeState.Pending?Visibility.Visible:Visibility.Collapsed;
             RenderButtons();
         }
         void ConnectPipe(){
@@ -211,9 +210,13 @@ namespace DaDa {
                     return;
                 }
                 var root=Assets.Root;
-                if(!restore&&(ime==ImeState.Missing||ime==ImeState.Migrate)){
+                if(!restore&&(ime==ImeState.Missing||ime==ImeState.Migrate||ime==ImeState.Update)){
                     await Task.Run(()=>Weasel.Preflight(root));
-                    string change=ime==ImeState.Migrate?
+                    string old=ime==ImeState.Update?Keyboard.Previous():null;
+                    if(ime==ImeState.Update&&old==null)throw new IOException("请重新检测现有版本。");
+                    string change=ime==ImeState.Update?
+                        "将达达 "+Keyboard.PreviousVersion+" 更新至 "+Keyboard.Version+"，合并输入状态和面板图标。":
+                        ime==ImeState.Migrate?
                         "将现有 0.17.4 输入服务、键盘图标和开始菜单整合到达达。卸载时可恢复之前的安装。":
                         "为这台电脑添加达达中文键盘和万象拼音。";
                     if(!Confirm(change+"\n\n达达将随 Windows 登录启动。保留其他输入法和现有词库。请先完成正在输入的文字，再允许管理员操作。"))return;
@@ -221,6 +224,7 @@ namespace DaDa {
                     int result=await Task.Run(()=>Keyboard.Elevate("--install-machine"));
                     if(result!=0)throw new IOException(Setup.Failure(result));
                     installedNow=true;
+                    if(old!=null)await Task.Run(()=>Keyboard.StopPreviousHost());
                     Assets.Root=Weasel.UserRoot();
                     if(!Keyboard.Same(root,Assets.Root))throw new IOException("用户资料目录已改变，请重新检测。");
                     try{Setup.UserShortcut(false);}catch{message="达达已安装，旧版面板快捷方式仍保留。";}
@@ -252,7 +256,7 @@ namespace DaDa {
                     });
                 }
                 if(restore)message="已撤销方案接入。达达配置已改名存档，用户词库保持不变。";
-                else if(installedNow&&previous==ImeState.Migrate&&message==null)
+                else if(installedNow&&(previous==ImeState.Migrate||previous==ImeState.Update)&&message==null)
                     message=UpgradeComplete;
             }
              catch(Win32Exception e){message=e.NativeErrorCode==1223?"已取消 Windows 授权。可重新安装或先用翻译面板。":"无法启动安装程序或系统设置，请检查 Windows 权限。";}
@@ -263,7 +267,7 @@ namespace DaDa {
                 installing=false;ProfileStatus();
                 if(message!=null)Txt("RimeStatus").Text=message;
                 ConnectPipe();
-                if(installedNow&&(message==null||message==UpgradeComplete))Handoff(previous==ImeState.Migrate);
+                if(installedNow&&(message==null||message==UpgradeComplete))Handoff(previous==ImeState.Migrate||previous==ImeState.Update);
             }
         }
         void ModelStatus(){

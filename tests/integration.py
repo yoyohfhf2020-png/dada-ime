@@ -136,9 +136,9 @@ def run(executable, with_rime):
                         break
                 else:
                     raise RuntimeError("C# checks failed")
-                expected = ["A new sentence.", "中国", "A new sentence.", "A new sentence."]
+                expected = ["A new sentence.", "A new sentence.", "中国", "A new sentence.", "A new sentence."]
                 expected_api = [('deepseek','list'),('deepseek','deepseek-flash'),
-                                ('deepseek','deepseek-flash'),('qwen','qwen-plus'),
+                                ('deepseek','deepseek-flash'),('qwen','qwen-plus'),('qwen','qwen-plus'),
                                 ('custom','org/example'),('openai','gpt-4.1-mini'),
                                 ('glm','glm-5.4'),('ark','ep-0001'),('siliconflow','Qwen/Qwen2.5-72B-Instruct'),
                                 ('gemini','gemini-4-hydrogen'),('openrouter','org/example')]

@@ -1,6 +1,5 @@
-// DaDa 2.5.0, 2026-12-15. Based on WeaselServer 0.17.4 (GPL-3.0).
-// Only the per-user input service runs here. The WPF panel owns the tray,
-// settings, updates and all confirmation dialogs.
+// DaDa 2.5.1, 2026-12-15. Based on WeaselServer 0.17.4 (GPL-3.0).
+// The TSF language button is the only icon. Settings live in the WPF panel.
 #include "stdafx.h"
 #include <resource.h>
 #include <WeaselIPC.h>
@@ -13,14 +12,21 @@
 
 CAppModule _Module;
 
-static bool open_panel(const wchar_t* page) {
+static bool open_panel() {
+  // Opening a running panel needs no second process or notification icon.
+  HANDLE wake = OpenEventW(EVENT_MODIFY_STATE, FALSE, L"Local\\DaDa.Input.Desktop.2.Open");
+  if (wake) {
+    BOOL sent = SetEvent(wake);
+    CloseHandle(wake);
+    if (sent) return true;
+  }
   wchar_t path[MAX_PATH] = {};
   const auto count = GetModuleFileNameW(nullptr, path, MAX_PATH);
   if (!count || count >= MAX_PATH)
     return false;
   auto dir = fs::path(path).parent_path();
   return reinterpret_cast<INT_PTR>(ShellExecuteW(
-      nullptr, L"open", (dir / "DaDa.exe").c_str(), page, dir.c_str(), SW_SHOWNORMAL)) > 32;
+      nullptr, L"open", (dir / "DaDa.exe").c_str(), L"--panel", dir.c_str(), SW_SHOWNORMAL)) > 32;
 }
 
 static int run_service(const wchar_t* command) {
@@ -47,13 +53,12 @@ static int run_service(const wchar_t* command) {
   RimeWithWeaselHandler handler(&ui);
   weasel::Server server;
   server.SetRequestHandler(&handler);
-  server.AddMenuHandler(ID_WEASELTRAY_SETTINGS, [] { return open_panel(L"--ime-tools"); });
-  server.AddMenuHandler(ID_DADA_TRANSLATE, [] { return open_panel(L"--panel"); });
-  // Earlier clients can remain loaded in open applications after migration.
-  // Their commands also go through the panel, including its sync confirmation.
-  for (UINT cmd : {ID_WEASELTRAY_DICT_MANAGEMENT, ID_WEASELTRAY_DEPLOY,
+  // Already running applications may still send 2.5.0 and older commands.
+  // Never run a settings action directly from the language bar.
+  for (UINT cmd : {ID_DADA_PANEL, ID_WEASELTRAY_SETTINGS,
+                   ID_WEASELTRAY_DICT_MANAGEMENT, ID_WEASELTRAY_DEPLOY,
                    ID_WEASELTRAY_SYNC, ID_WEASELTRAY_CHECKUPDATE, ID_WEASELTRAY_QUIT})
-    server.AddMenuHandler(cmd, [] { return open_panel(L"--ime-tools"); });
+    server.AddMenuHandler(cmd, open_panel);
   if (!server.Start())
     return 1;
   ui.Create(server.GetHWnd());

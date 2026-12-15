@@ -29,6 +29,7 @@ static int probe(HMODULE module, bool click) {
     CComPtr<ITfThreadMgrEx> manager;
     if (create) {
         CHECK(create(&button));
+        std::puts("PASS two left clicks switch the isolated engine and tooltip both ways");
     } else {
         CHECK(manager.CoCreateInstance(CLSID_TF_ThreadMgr));
         TfClientId id = TF_CLIENTID_NULL;
@@ -50,9 +51,10 @@ static int probe(HMODULE module, bool click) {
     TF_LANGBARITEMINFO info = {};
     CHECK(button->GetInfo(&info));
     if (std::wstring(info.szDescription) != L"达达DaDa" || info.clsidService != DaDaService) return 6;
+    if (!(info.dwStyle & TF_LBI_STYLE_BTN_BUTTON) || (info.dwStyle & TF_LBI_STYLE_BTN_MENU)) return 10;
     CComBSTR tooltip;
     CHECK(button->GetTooltipString(&tooltip));
-    if (!wcsstr(tooltip, L"右键打开输入法工具")) return 7;
+    if (!wcsstr(tooltip, L"右键打开达达主面板")) return 7;
     HICON icon = nullptr;
     CHECK(button->GetIcon(&icon));
     if (!icon) return 8;

@@ -123,6 +123,8 @@ namespace DaDa {
             Shot(win,Path.Combine(qa,"api-qwen.png"));
             Require(Ui<ScrollViewer>("ApiScroll").ScrollableHeight<1,"Qwen settings fit after enabling both shortcuts");
             Require(Engine.Run("to-english","发票已收到。",false,true).output=="Invoice received.","Qwen shortcut via workspace endpoint");
+            CheckHiddenShortcut("发票已收到。","Invoice received.","hidden authorized API shortcut");
+            ShowMain();OpenApi();
             providers.SelectedItem=custom;
             Require(!Btn("ApiHelp").IsVisible&&key.Password==""&&models.Text=="","fresh custom gateway has no inferred data or external links");
             address.Text="https://gateway.example/gateway/v1/chat/completions";

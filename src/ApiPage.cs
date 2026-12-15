@@ -91,7 +91,7 @@ namespace DaDa {
             Ui<CheckBox>("ApiShortcuts").IsChecked=profile!=null&&profile.Shortcuts;
             Ui<CheckBox>("ApiFallback").IsChecked=profile!=null&&profile.LocalFallback;
             Ui<CheckBox>("ApiFallback").IsEnabled=Engine.Selected!=null;
-            Ui<CheckBox>("ApiFallback").ToolTip=Engine.Selected==null?"先在接入与设置中连接本机 AI":"仅在所选 API 失败时改用本机模型";
+            Ui<CheckBox>("ApiFallback").ToolTip=Engine.Selected==null?"先在「翻译与快捷键」中连接本机 AI":"仅在所选 API 失败时改用本机模型";
             loadingApi=false;
             UpdateKeyHint();ApiButtons();
             if(ApiSettings.Unreadable)ApiMessage("无法解密原 API 设置，已保留原文件。请使用原 Windows 账户。",true);

@@ -1,6 +1,6 @@
 """Source changes against the pinned Weasel 0.17.4 release, before compilation.
 
-DaDa 2.5.0, 2026-12-15. These adaptations and the resulting native components
+DaDa 2.5.1, 2026-12-15. These adaptations and the resulting native components
 are distributed under GPL-3.0. No installed binary or system DLL is edited.
 """
 from pathlib import Path
@@ -8,7 +8,7 @@ import shutil
 
 
 HERE = Path(__file__).resolve().parent
-VERSION = "2.5.0"
+VERSION = "2.5.1"
 
 
 def splice(text, start, end, replacement=""):
@@ -21,20 +21,25 @@ def edit(path, transform, encoding="utf-8-sig"):
     new = transform(old)
     if new == old:
         raise ValueError(f"Upstream layout changed in {path.name}")
-    path.write_text("// Modified by DaDa 2.5.0 on 2026-12-15 (GPL-3.0)\n" + new, encoding=encoding)
+    path.write_text(f"// Modified by DaDa {VERSION} on 2026-12-15 (GPL-3.0)\n" + new, encoding=encoding)
 
 
 def language_bar(text):
     text = text.replace("#include <shellapi.h>", "#include <shellapi.h>\n#include <shlobj.h>")
     text = splice(text, "static LPCWSTR GetWeaselRegName()", "CLangBarItemButton::CLangBarItemButton")
     text = text.replace("WeaselTSF Button", "达达DaDa")
+    text = text.replace("TF_LBI_STYLE_BTN_BUTTON | TF_LBI_STYLE_BTN_MENU |", "TF_LBI_STYLE_BTN_BUTTON |")
+    text = text.replace("if (click == TF_LBI_CLK_LEFT) {",
+                        "if (click == TF_LBI_CLK_LEFT) {\n    if (!_pTextService->_EnsureServerConnected()) return S_FALSE;")
+    text = text.replace("OnUpdate(TF_LBI_STATUS | TF_LBI_ICON)",
+                        "OnUpdate(TF_LBI_STATUS | TF_LBI_ICON | TF_LBI_TOOLTIP)")
     text = splice(text, "  LANGID langid = get_language_id();", "  return (*pbstrToolTip", '''
   *pbstrToolTip = SysAllocString(ascii_mode
-      ? L"达达DaDa · 英文\\n左键切换中文，右键打开输入法工具"
-      : L"达达DaDa · 中文\\n左键切换英文，右键打开输入法工具");
+      ? L"达达DaDa · 英文\\n左键切换中文，右键打开达达主面板"
+      : L"达达DaDa · 中文\\n左键切换英文，右键打开达达主面板");
 ''')
     text = splice(text, "    /* Open menu */", "  }\n  return S_OK;", '''
-    _pTextService->_HandleLangBarMenuSelect(ID_WEASELTRAY_SETTINGS);
+    _pTextService->_HandleLangBarMenuSelect(ID_DADA_PANEL);
 ''')
     return splice(text, "std::wstring WeaselTSF::_GetRootDir()", "HWND WeaselTSF::_GetFocusedContextWindow()", '''
 std::wstring WeaselTSF::_GetRootDir() {
@@ -47,18 +52,17 @@ std::wstring WeaselTSF::_GetRootDir() {
 void WeaselTSF::_HandleLangBarMenuSelect(UINT id) {
   switch (id) {
     case ID_WEASELTRAY_SETTINGS:
-    case ID_DADA_TRANSLATE:
+    case ID_DADA_PANEL:
       if (!_EnsureServerConnected()) {
         const auto dir = _GetRootDir();
         if (!dir.empty() && !IsUserAnAdmin()) {
           auto panel = fs::path(dir) / L"DaDa.exe";
-          ShellExecuteW(nullptr, L"open", panel.c_str(),
-                        id == ID_WEASELTRAY_SETTINGS ? L"--ime-tools" : L"--panel",
+          ShellExecuteW(nullptr, L"open", panel.c_str(), L"--panel",
                         dir.c_str(), SW_SHOWNORMAL);
         }
         return;
       }
-      m_client.TrayCommand(id);
+      m_client.TrayCommand(ID_DADA_PANEL);
       break;
     case ID_WEASELTRAY_ENABLE_ASCII:
     case ID_WEASELTRAY_DISABLE_ASCII:
@@ -157,7 +161,7 @@ def customize(root):
     tsf, tools = root / "WeaselTSF", root / "WeaselDeployer"
     shutil.copyfile(HERE.parent / "assets/DA.ico", root / "resource/DA.ico")
     shutil.copyfile(HERE / "InputHost.cpp", root / "WeaselServer/InputHost.cpp")
-    edit(root / "include/resource.h", lambda text: text + "\n#define ID_DADA_TRANSLATE 40100\n")
+    edit(root / "include/resource.h", lambda text: text + "\n#define ID_DADA_PANEL 40100\n")
     edit(root / "include/WeaselConstants.h", lambda text: text.replace('"Weasel"', '"DaDa"'))
     edit(root / "include/WeaselUtility.h",
          lambda text: splice(text, "  LANGID langId = GetUserDefaultUILanguage();\n\n  if (langId ==",

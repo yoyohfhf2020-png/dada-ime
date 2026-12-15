@@ -15,7 +15,11 @@ using System.Windows.Markup;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
-using Forms=System.Windows.Forms;
+#if CHECKS
+using ShortcutClipboard=DaDa.SyntheticClipboard;
+#else
+using ShortcutClipboard=DaDa.Native;
+#endif
 
 [assembly: AssemblyTitle("达达DaDa")]
 [assembly: AssemblyProduct("达达DaDa")]
@@ -23,8 +27,8 @@ using Forms=System.Windows.Forms;
 // Framework's inbox csc does not add this attribute. Without it the runtime
 // applies legacy TLS compatibility switches even on Windows with .NET 4.8.
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
-[assembly: AssemblyVersion("2.5.0.0")]
-[assembly: AssemblyFileVersion("2.5.0.0")]
+[assembly: AssemblyVersion("2.5.1.0")]
+[assembly: AssemblyFileVersion("2.5.1.0")]
 
 namespace DaDa {
     sealed partial class App {
@@ -41,8 +45,6 @@ namespace DaDa {
         Window win,toast;
         TextBox input,output;
         Button[] tabs;
-        Forms.NotifyIcon tray;
-        Forms.ToolStripItem scriptItem;
         Preferences cfg;
         Freshness clock;
         IntPtr hwnd;
@@ -102,15 +104,27 @@ namespace DaDa {
                 }catch{return 4;}
             }
             Native.SetCurrentProcessExplicitAppUserModelID(Identifier);
-            bool tools=args.Contains("--ime-tools");
-            bool tray=args.Contains("--tray")||args.Contains("--installed-tray");
+            // Older keyboard clients can still be loaded in open applications.
+            // Both old and new foreground commands always open the main page.
+            bool background=BackgroundRequest(args);
             bool installed=args.Contains("--installed")||args.Contains("--upgraded");
             if(Setup.Administrator())return MainError("请用普通方式启动达达。安装和卸载时会单独请求管理员权限。");
             if(!Keyboard.IsInstalledCopy()&&Keyboard.Installed()!=null){
-                try{Keyboard.Run(Keyboard.Installed(),Keyboard.Client,tools?"--ime-tools":tray?"--tray":"--panel").Dispose();return 0;}
+                try{Keyboard.Run(Keyboard.Installed(),Keyboard.Client,background?"--background":"--panel").Dispose();return 0;}
                 catch{return MainError("无法打开已安装的达达，请检查安装目录。");}
             }
-            if(installed||args.Contains("--installed-tray")){
+            if(!background&&!installed&&args.Length==0){
+                // A 2.5.0 panel would consume the single-instance signal and
+                // hide the upgrade. Only an idle, verified copy can hand off.
+                try{
+                    var previous=Keyboard.Previous();
+                    if(previous!=null&&Keyboard.Active(previous,Keyboard.Client)&&
+                       Setup.Inspect()==ImeState.Update&&!Setup.ClosePanel()){
+                        return MainError("旧版达达有未完成的操作或文字。请先保存内容，在「接入与设置」中退出面板，再打开新版。");
+                    }
+                }catch{return MainError("暂时无法确认旧版达达状态，请先保存内容并退出旧版面板。");}
+            }
+            if(installed||args.Contains("--installed-background")){
                 for(int i=0;i<120;i++){
                     Mutex original;
                     if(!Mutex.TryOpenExisting(Instance,out original))break;
@@ -121,15 +135,10 @@ namespace DaDa {
             bool fresh;
             using(var guard=new Mutex(true,Instance,out fresh)){
                 if(!fresh){
-                    EventWaitHandle signal;
-                    if(!EventWaitHandle.TryOpenExisting(Instance+".Tools",out signal))
-                        return MainError("旧版达达仍在运行。请先保存面板里的文字，右键托盘 DA 图标退出旧版，再打开安装包。");
-                    using(signal)if(tools)signal.Set();
-                    if(!tray&&!tools&&EventWaitHandle.TryOpenExisting(Instance+".Open",out signal))using(signal)signal.Set();
+                    if(!background&&!Wake())return MainError("达达正在启动或旧版仍在运行。请稍后重试。若已打开旧版，请先保存文字并退出旧版达达。");
                     return 0;
                 }
                 using(var wake=new EventWaitHandle(false,EventResetMode.AutoReset,Instance+".Open"))
-                using(var showTools=new EventWaitHandle(false,EventResetMode.AutoReset,Instance+".Tools"))
                 using(var remove=new EventWaitHandle(false,EventResetMode.AutoReset,Instance+".Remove")){
                 try {
                     var app=new Application{ShutdownMode=ShutdownMode.OnExplicitShutdown};
@@ -137,16 +146,14 @@ namespace DaDa {
                     Assets.Root=Weasel.UserRoot();
                     var panel=new App();
                     panel.Load();
-                    var listener=ThreadPool.RegisterWaitForSingleObject(wake,(o,t)=>panel.win.Dispatcher.BeginInvoke(new Action(panel.Show)),null,-1,false);
-                    var toolListener=ThreadPool.RegisterWaitForSingleObject(showTools,(o,t)=>panel.win.Dispatcher.BeginInvoke(new Action(panel.ShowTools)),null,-1,false);
+                    var listener=ThreadPool.RegisterWaitForSingleObject(wake,(o,t)=>panel.win.Dispatcher.BeginInvoke(new Action(panel.ShowMain)),null,-1,false);
                     var exitListener=ThreadPool.RegisterWaitForSingleObject(remove,(o,t)=>panel.win.Dispatcher.BeginInvoke(new Action(panel.ExitForRemoval)),null,-1,false);
-                    app.Exit+=(o,e)=>{listener.Unregister(null);toolListener.Unregister(null);exitListener.Unregister(null);panel.Cleanup();};
-                    panel.Start(tray||tools);
-                    if(tools)panel.ShowTools();
+                    app.Exit+=(o,e)=>{listener.Unregister(null);exitListener.Unregister(null);panel.Cleanup();};
+                    panel.Start(background,PanelRequest(args));
                     if(installed){
-                        panel.Welcome();
                         if(args.Contains("--upgraded")&&panel.ime==ImeState.Ready)
-                            panel.Txt("RimeStatus").Text=UpgradeComplete;
+                            panel.Txt("Hint").Text="已升级至 "+Keyboard.Version+"。左键 DA 切换中英文，右键打开主面板。";
+                        else panel.Welcome();
                     }
                     app.Run();
                     return 0;
@@ -156,6 +163,26 @@ namespace DaDa {
                 }
             }
 #endif
+        }
+        static bool BackgroundRequest(string[] args){
+            return args.Contains("--background")||args.Contains("--installed-background")||
+                args.Contains("--tray")||args.Contains("--installed-tray");
+        }
+        static bool PanelRequest(string[] args){
+            return args.Contains("--panel")||args.Contains("--ime-tools");
+        }
+        static bool Wake(){
+            for(int n=0;n<20;n++){
+                EventWaitHandle signal;
+                // Before 2.5.0 the .Open event only showed the old panel and
+                // silently swallowed the user's attempt to run an installer.
+                EventWaitHandle compatible;
+                if(EventWaitHandle.TryOpenExisting(Instance+".Remove",out compatible))using(compatible){
+                    if(EventWaitHandle.TryOpenExisting(Instance+".Open",out signal))using(signal)return signal.Set();
+                }
+                Thread.Sleep(50);
+            }
+            return false;
         }
         void Load() {
             cfg=Engine.Load();
@@ -183,7 +210,10 @@ namespace DaDa {
             Btn("Copy").Click+=(o,e)=>Copy();
             Btn("Server").Click+=(o,e)=>{Options(true);CheckService();};
             Btn("Help").Click+=(o,e)=>Options(Ui<Border>("Options").Visibility!=Visibility.Visible);
-            Btn("Quit").Click+=(o,e)=>Quit();
+            Btn("Quit").Click+=(o,e)=>{
+                if(installing||busy||apiPending){Notify("操作尚未完成","请在操作结束后再退出后台。",false);return;}
+                if(Confirm("退出后台将暂停 AI 翻译和快捷键，面板中的文字也会清空。拼音输入仍可使用。\n\n若只想隐藏面板，请取消后点右上角的关闭按钮。仍要退出吗？"))Quit();
+            };
             BindApi();BindSetup();
             Ui<Grid>("Header").MouseLeftButtonDown+=(o,e)=> {if(e.ButtonState==MouseButtonState.Pressed)win.DragMove();};
             win.PreviewKeyDown+=(o,e)=>{
@@ -204,39 +234,24 @@ namespace DaDa {
             Choose(0);
             Txt("Guide").Text="复制文字后 "+seconds+" 秒内按快捷键，译文会替换剪贴板内容。看到完成提示后按 Ctrl + V 粘贴。";
         }
-        void Start(bool hidden) {
+        void Start(bool hidden,bool main=false) {
             quiet=hidden;
             hwnd=new WindowInteropHelper(win).EnsureHandle();
             HwndSource.FromHwnd(hwnd).AddHook(Hook);
-            clock=new Freshness(Native.GetClipboardSequenceNumber(),seconds);
+            clock=new Freshness(ShortcutClipboard.GetClipboardSequenceNumber(),seconds);
             activeSource=Native.AddClipboardFormatListener(hwnd);
-            var icon=new System.Drawing.Icon(Resource("DA.ico"),Forms.SystemInformation.SmallIconSize);
-            tray=new Forms.NotifyIcon{Icon=icon,Text=Name,Visible=true};
-            tray.ContextMenuStrip=TrayMenu();
-            tray.MouseClick+=(o,e)=>{if(e.Button==Forms.MouseButtons.Left)Show();};
+            // This window handle stays alive while hidden. It receives the
+            // existing hotkey and clipboard messages without a tray icon.
             Configure();
             ConnectPipe();
             quiet=false;
             refresh.Start();
-            if(!hidden)Show();
+            if(!hidden)Present(main);
             if(Keyboard.IsInstalledCopy())StartKeyboard();
         }
         async void StartKeyboard(){
             try{await Task.Run(()=>Keyboard.Start());}
-            catch{Notify("输入服务启动失败","请打开达达输入法工具，点「重启输入服务」。",true);}
-        }
-        Forms.ContextMenuStrip TrayMenu(){
-            var menu=new Forms.ContextMenuStrip();
-            menu.Items.Add("打开达达DaDa",null,(o,e)=>Show());
-            menu.Items.Add("输入法工具",null,(o,e)=>ShowTools());
-            scriptItem=menu.Items.Add("切换简繁输入",null,(o,e)=>ToggleScript());
-            menu.Items.Add("配置翻译 API",null,(o,e)=>{Show();OpenApi();});
-            menu.Items.Add("接入与设置",null,(o,e)=>{Show();Options(true);});
-            menu.Items.Add(new Forms.ToolStripSeparator());
-            menu.Items.Add("退出面板",null,(o,e)=>Quit());
-            menu.Opening+=(o,e)=>{if(!installing)ProfileStatus();};
-            RenderScript();
-            return menu;
+            catch{Notify("输入服务启动失败","请从达达主面板进入「输入法设置」，点「重启输入服务」。",true);}
         }
         void Configure() {
             var lines=new List<string>();
@@ -281,7 +296,7 @@ namespace DaDa {
             Txt("QuickHint").Text=shortIndex==3?"在面板中处理文字":"复制后快速翻译";
         }
         IntPtr Hook(IntPtr h,int msg,IntPtr w,IntPtr l,ref bool handled){
-            if(msg==0x031D && clock!=null) clock.Observe(Native.GetClipboardSequenceNumber(),Stopwatch.GetTimestamp());
+            if(msg==0x031D && clock!=null) clock.Observe(ShortcutClipboard.GetClipboardSequenceNumber(),Stopwatch.GetTimestamp());
             if(msg==0x0312){
                 int id=w.ToInt32(),action;
                 if(id==shortId && shortIndex!=3)action=0;
@@ -298,7 +313,6 @@ namespace DaDa {
                 if(shortIndex!=3)Native.UnregisterHotKey(hwnd,shortId);
                 if(activeSource)Native.RemoveClipboardFormatListener(hwnd);
             }
-            if(tray!=null){tray.Visible=false;tray.Dispose();}
         }
         bool Idle(){
             return !installing&&!busy&&!apiPending&&input.Text.Length==0&&output.Text.Length==0&&
@@ -312,7 +326,7 @@ namespace DaDa {
             try{
                 string dir=Keyboard.Installed();
                 if(dir==null)return;
-                using(var next=Keyboard.Run(dir,Keyboard.Client,!win.IsVisible?"--installed-tray":migrated?"--upgraded":"--installed")){
+                using(var next=Keyboard.Run(dir,Keyboard.Client,!win.IsVisible?"--installed-background":migrated?"--upgraded":"--installed")){
                     if(next!=null)Quit();
                 }
             }catch{Txt("RimeStatus").Text="安装已完成。下次请从开始菜单打开达达。";}
@@ -324,21 +338,22 @@ namespace DaDa {
         void Hide(){
             LeaveApi();
             win.Hide();
-            if(!hiddenBefore){hiddenBefore=true;Notify("达达DaDa 已收起","点击托盘 DA 图标重新打开",false);}
         }
-        bool hiddenBefore,firstOpen=true;
-        void Show(){
+        bool firstOpen=true;
+        void ShowMain(){Present(true);}
+        void Present(bool main){
             quiet=false;
-            win.Show(); win.WindowState=WindowState.Normal;win.Activate();
-            OpenPage();
+            win.Show();win.WindowState=WindowState.Normal;
+            if(win.ShowActivated)win.Activate();
+            OpenPage(main);
             CheckService();
         }
-        void OpenPage(){
+        void OpenPage(bool main=false){
             if(installing)return;
             bool welcome=firstOpen||Ui<Grid>("Welcome").IsVisible;
             firstOpen=false;
             ProfileStatus();
-            if(welcome&&ime!=ImeState.Ready&&pendingCopy==null){
+            if(!main&&welcome&&ime!=ImeState.Ready&&pendingCopy==null){
                 Welcome();
                 return;
             }
@@ -355,11 +370,12 @@ namespace DaDa {
             LeaveApi();
             Ui<Grid>("ToolsPage").Visibility=Visibility.Collapsed;
             Ui<Grid>("Welcome").Visibility=Visibility.Collapsed;
-            Ui<Grid>("Footer").Visibility=Btn("Setup").Visibility=Btn("Server").Visibility=Visibility.Visible;
+            Ui<Grid>("Footer").Visibility=Visibility.Visible;
+            Btn("Setup").Visibility=Btn("Server").Visibility=state?Visibility.Collapsed:Visibility.Visible;
             Ui<Border>("Options").Visibility=state?Visibility.Visible:Visibility.Collapsed;
             Ui<Grid>("Body").Visibility=state?Visibility.Collapsed:Visibility.Visible;
-            Btn("Help").Content=state?"返回面板":"接入与设置";
-            if(!state){RenderScript();if(input.Text.Length==0&&!busy)ResetOutput();input.Focus();}
+            Btn("Help").Content=state?"返回面板":"翻译与快捷键";
+            if(!state){RenderScript();if(input.Text.Length==0&&output.Text.Length==0&&!busy)ResetOutput();input.Focus();}
             else {
                 if(!installing)ProfileStatus();
                 Ui<ScrollViewer>("SettingsScroll").ScrollToTop();
@@ -456,14 +472,14 @@ namespace DaDa {
                 Notify("设置密钥期间暂停快捷翻译","请先返回翻译面板或收起设置",false);return;
             }
             if(busy){Notify("正在处理上一段文字","请稍等片刻",false);return;}
-            uint captured=Native.GetClipboardSequenceNumber();
+            uint captured=ShortcutClipboard.GetClipboardSequenceNumber();
             if(!activeSource || !clock.Allows(captured,Stopwatch.GetTimestamp())) {
                 Notify("请先复制一段新文字","按 Ctrl + C 后 "+seconds+" 秒内使用快捷键",true);return;
             }
             string source;
-            try {source=Clipboard.GetText();}
+            try {source=ShortcutClipboard.ReadText();}
             catch {Notify("剪贴板正忙","请稍后重试",true);return;}
-            if(String.IsNullOrWhiteSpace(source)||Native.GetClipboardSequenceNumber()!=captured){
+            if(String.IsNullOrWhiteSpace(source)||ShortcutClipboard.GetClipboardSequenceNumber()!=captured){
                 Notify("没有读到可用文字","请重新复制后再试",true);return;
             }
             if(source.Length>maxChars*2){Notify("内容过长","请分段复制后再试",true);return;}
@@ -474,9 +490,9 @@ namespace DaDa {
             SetBusy(false);
             if(!result.ok){Notify(labels[index]+"未完成",result.Problem(),true);return;}
             uint stamp;
-            if(!Native.TryWrite(hwnd,result.output,captured,out stamp)) {
+            if(!ShortcutClipboard.TryWrite(hwnd,result.output,captured,out stamp)) {
                 pendingCopy=result.output;
-                Notify("已保留当前剪贴板","点击托盘 DA 图标查看处理结果",true);return;
+                Notify("已保留当前剪贴板","右键 DA 或从开始菜单打开达达，查看结果",true);return;
             }
             clock.Own(stamp);Notify(labels[index]+"完成","按 Ctrl + V 粘贴结果",false);
         }

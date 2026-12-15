@@ -10,6 +10,21 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 
 namespace DaDa {
+    // Shortcut tests use only process-local text, never the Windows clipboard.
+    static class SyntheticClipboard {
+        internal static string Text="";
+        static uint stamp=1;
+        internal static uint GetClipboardSequenceNumber(){return stamp;}
+        internal static string ReadText(){return Text;}
+        internal static void Copy(string value){Text=value;stamp++;}
+        internal static bool TryWrite(IntPtr hwnd,string value,uint? expected,out uint next){
+            if(stamp!=expected){next=stamp;return false;}
+            Copy(value);
+            next=stamp;
+            return true;
+        }
+    }
+
     sealed partial class App {
         static void Require(bool yes,string test){
             if(!yes)throw new Exception("FAIL "+test);
@@ -39,10 +54,29 @@ namespace DaDa {
             png.Frames.Add(BitmapFrame.Create(bmp));
             using(var file=File.Open(path,FileMode.CreateNew))png.Save(file);
         }
+        void CheckHiddenShortcut(string original,string expected,string description){
+            Btn("Close").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            string draft=input.Text,answer=output.Text;
+            bool handled=false;
+            activeSource=true;clock=new Freshness(SyntheticClipboard.GetClipboardSequenceNumber(),10);
+            SyntheticClipboard.Copy(original);
+            Hook(IntPtr.Zero,0x031D,IntPtr.Zero,IntPtr.Zero,ref handled);
+            keys[41]=0;
+            Hook(IntPtr.Zero,0x0312,new IntPtr(41),IntPtr.Zero,ref handled);
+            var timer=Stopwatch.StartNew();
+            while(timer.ElapsedMilliseconds<6000&&SyntheticClipboard.Text!=expected){
+                win.Dispatcher.Invoke(DispatcherPriority.ApplicationIdle,new Action(()=>{}));
+                Thread.Sleep(10);
+            }
+            Require(handled&&!busy&&!win.IsVisible&&SyntheticClipboard.Text==expected&&
+                input.Text==draft&&output.Text==answer&&!cleaned,description);
+            keys.Remove(41);activeSource=false;
+            dismiss.Stop();if(toast!=null)toast.Hide();
+        }
         static int Check(string[] args){
             try{
                 Console.OutputEncoding=Assets.Utf8;
-                if(args.Length==1&&args[0]=="--ime-tools"){
+                if(args.Length==1&&args[0]=="--panel"){
                     var folder=AppDomain.CurrentDomain.BaseDirectory;
                     if(!File.Exists(Path.Combine(folder,"dada-isolated-test")))return 2;
                     Assets.Folder=Path.Combine(folder,"prefs");
@@ -52,11 +86,11 @@ namespace DaDa {
                     desktop.inspect=root=>ImeState.Ready;desktop.Load();
                     desktop.win.WindowStartupLocation=WindowStartupLocation.Manual;
                     desktop.win.Left=-25000;desktop.win.Top=-25000;desktop.win.ShowActivated=false;desktop.win.ShowInTaskbar=false;
-                    desktop.win.Show();desktop.OpenTools();
+                    desktop.Present(PanelRequest(args));
                     desktop.win.UpdateLayout();
                     desktop.win.Dispatcher.Invoke(DispatcherPriority.ApplicationIdle,new Action(()=>{}));
-                    if(!desktop.Ui<Grid>("ToolsPage").IsVisible||!desktop.Btn("ToolDictionary").IsVisible)return 3;
-                    Shot(desktop.win,Path.Combine(folder,"tools-"+Guid.NewGuid().ToString("N")+".png"));
+                    if(!desktop.Ui<Grid>("Body").IsVisible||!desktop.Btn("Setup").IsVisible||desktop.Ui<Grid>("ToolsPage").IsVisible)return 3;
+                    Shot(desktop.win,Path.Combine(folder,"panel-"+Guid.NewGuid().ToString("N")+".png"));
                     fixture.Shutdown();
                     return 0;
                 }
@@ -179,6 +213,10 @@ namespace DaDa {
                 p.RenderProfile(ImeState.Migrate);
                 Shot(p.win,Path.Combine(qa,"migration.png"));
                 Require((string)p.Btn("Install").Content=="升级达达"&&p.Txt("InstallStatus").Text.Contains("保留现有词库"),"legacy keyboard migration");
+                p.RenderProfile(ImeState.Update);
+                Shot(p.win,Path.Combine(qa,"update-250.png"));
+                Require((string)p.Btn("Install").Content=="升级达达"&&p.Txt("InstallStatus").Text.Contains("只保留一个 DA")&&
+                    p.Txt("InstallTitle").Text.Contains(Keyboard.Version),"2.5.0 in-place update instructions");
                 p.RenderProfile(ImeState.InputUpdate);
                 Shot(p.win,Path.Combine(qa,"upgrade.png"));
                 Require((string)p.Btn("Install").Content=="更新输入规则"&&p.Txt("InstallStatus").Text.Contains("翻到下一页")&&
@@ -197,35 +235,47 @@ namespace DaDa {
                 p.Ui<ComboBox>("Shortcut").ItemsSource=p.quick;
                 p.Ui<ComboBox>("Shortcut").SelectedIndex=0;
                 p.quiet=true;
-                using(var menu=p.TrayMenu()){
-                    Require(p.Btn("Script").IsVisible&&p.Btn("Script").IsEnabled&&p.scriptItem.Text.Contains("切换为繁体"),"initial script controls");
-                    p.Btn("Script").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                    Require(Weasel.InputScript(Assets.Root)=='T'&&p.Txt("ScriptCurrent").Text=="繁体输入"&&p.scriptItem.Text.Contains("切换为简体"),"panel switches to traditional");
-                    p.Options(true);
-                    Shot(p.win,Path.Combine(qa,"traditional.png"));
-                    Require(p.Btn("ScriptSetting").IsVisible&&!p.Btn("Script").IsVisible,"settings script control");
-                    p.Btn("ScriptSetting").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                    Require(Weasel.InputScript(Assets.Root)=='S'&&p.scriptItem.Text.Contains("切换为繁体"),"settings switches to simplified");
-                    p.scriptItem.PerformClick();
-                    Require(Weasel.InputScript(Assets.Root)=='T'&&(string)p.Btn("ScriptSetting").Content=="切换为简体","tray toggles input and refreshes settings");
-                    p.scriptItem.PerformClick();
-                    Require(Weasel.InputScript(Assets.Root)=='S',"tray switches back");
-                    p.Btn("ToolsOpen").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                    Shot(p.win,Path.Combine(qa,"tools.png"));
-                    Require(p.Ui<Grid>("ToolsPage").IsVisible&&!p.Ui<Border>("Options").IsVisible&&
-                        p.Btn("ToolDictionary").IsVisible&&p.Btn("ToolSync").IsVisible&&p.Btn("ToolRestart").IsVisible,"integrated input tools");
-                    p.Btn("ToolScript").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                    Require(Weasel.InputScript(Assets.Root)=='T'&&p.Txt("ToolState").Text.Contains("繁体"),"tools share script setting");
-                    p.Btn("ToolScript").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                    p.Btn("ToolsBack").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                    Require(!p.Ui<Grid>("ToolsPage").IsVisible&&p.Ui<Grid>("Body").IsVisible,"tools return to panel");
-                    p.Btn("Setup").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                    Require(p.Ui<Grid>("ToolsPage").IsVisible,"main keyboard button routes to tools");
-                    p.scriptItem=null;
-                }
-                p.Options(false);
+                Require(BackgroundRequest(new[]{"--tray"})&&BackgroundRequest(new[]{"--background"})&&
+                    !BackgroundRequest(new[]{"--panel"})&&PanelRequest(new[]{"--ime-tools"})&&PanelRequest(new[]{"--panel"}),
+                    "background startup and old keyboard commands route correctly");
+                Require(p.Btn("Script").IsVisible&&p.Btn("Script").IsEnabled&&
+                    p.Txt("ScriptTarget").Text=="繁体","initial script controls");
+                p.Btn("Script").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Require(Weasel.InputScript(Assets.Root)=='T'&&p.Txt("ScriptCurrent").Text=="繁体输入","panel switches to traditional");
+                Require((string)p.Btn("Setup").Content=="输入法设置","single input settings entry from main");
+                p.Btn("Setup").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Shot(p.win,Path.Combine(qa,"traditional.png"));
+                Require(p.Btn("ToolScript").IsVisible&&!p.Btn("Script").IsVisible&&
+                    (string)p.Btn("ToolScript").Content=="切换为简体","settings share the main switch");
+                p.Btn("ToolScript").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Require(Weasel.InputScript(Assets.Root)=='S'&&p.Txt("ToolState").Text.Contains("简体"),"settings switch back to simplified");
+                Shot(p.win,Path.Combine(qa,"tools.png"));
+                Require(p.Ui<Grid>("ToolsPage").IsVisible&&!p.Ui<Border>("Options").IsVisible&&
+                    p.Btn("ToolDictionary").IsVisible&&p.Btn("ToolSync").IsVisible&&p.Btn("ToolRestart").IsVisible&&
+                    p.Btn("Restore").IsVisible,"unified input settings and maintenance actions");
+                p.Btn("ToolsBack").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Require(!p.Ui<Grid>("ToolsPage").IsVisible&&p.Ui<Grid>("Body").IsVisible,"settings return to main");
+                p.Btn("Setup").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                p.Btn("Close").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Require(!p.win.IsVisible&&!p.quitting&&!p.cleaned&&p.toast==null,"close hides without a secondary icon or reminder");
+                p.ShowMain();
+                Require(p.Ui<Grid>("Body").IsVisible&&!p.Ui<Grid>("ToolsPage").IsVisible&&
+                    p.Btn("Setup").IsVisible,"right click always returns from hidden input settings to main");
+                p.Btn("Help").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                p.win.UpdateLayout();
+                p.win.Dispatcher.Invoke(DispatcherPriority.ApplicationIdle,new Action(()=>{}));
+                Require(!p.Btn("Setup").IsVisible&&p.Btn("ApiOpen").IsVisible,"translation settings separate from keyboard settings");
+                p.win.Close();
+                Require(!p.win.IsVisible&&!p.quitting&&!p.cleaned,"window close request keeps the application alive");
+                p.ShowMain();
+                p.win.WindowState=WindowState.Minimized;p.ShowMain();
+                Require(p.win.WindowState==WindowState.Normal&&p.Ui<Grid>("Body").IsVisible,"right click restores minimized main panel");
                 p.quiet=false;
                 Require(p.Idle(),"empty panel permits installation handoff");
+                p.pendingCopy="saved shortcut result";
+                p.ShowMain();p.Hide();p.ShowMain();
+                Require(p.output.Text=="saved shortcut result"&&p.Btn("Copy").IsEnabled&&!p.Idle(),
+                    "uncollected shortcut result survives repeated right click");
                 p.Choose(0);p.input.Text="这件毛衣可以手洗吗？";
                 Require(!p.Idle(),"do not close a panel containing a draft");
                 p.Manual();
@@ -236,6 +286,9 @@ namespace DaDa {
                 }
                 Require(p.output.Text=="Can I hand wash this sweater?"&&p.Btn("Copy").IsEnabled,"WPF manual translation");
                 Shot(p.win,Path.Combine(qa,"panel.png"));
+                p.Hide();p.ShowMain();
+                Require(p.input.Text=="这件毛衣可以手洗吗？"&&p.output.Text=="Can I hand wash this sweater?",
+                    "a hidden panel preserves the current draft and translation");
                 p.Options(true);
                 Shot(p.win,Path.Combine(qa,"settings.png"));
                 int port=Int32.Parse(args[1]);
@@ -245,6 +298,9 @@ namespace DaDa {
                 Require(LocalAI.List(port).SequenceEqual(new[]{"fixture"}),"hide cloud models");
                 Require(Engine.Selected.Port==port&&Engine.Run("status","",false).ok,"local model selection");
                 Require(Engine.Run("translate-auto","A new sentence.",false).output=="一个新句子。","local model translation");
+                p.CheckHiddenShortcut("A new sentence.","一个新句子。","hidden local AI shortcut");
+                p.CheckHiddenShortcut("你好","Hello","hidden offline shortcut");
+                p.ShowMain();
                 Engine.Select(null);Engine.Load();
                 Require(Engine.Selected==null,"local model disabled");
                 p.CheckApi(qa,port);

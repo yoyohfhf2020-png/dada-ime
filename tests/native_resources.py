@@ -61,21 +61,32 @@ def check(folder):
                 assert main
                 try:
                     popup = submenu(main, 0)
-                    assert menu_count(popup) == 2
-                    for index, (command, label) in enumerate(((40008, "输入法工具"), (40100, "翻译面板"))):
+                    assert menu_count(popup) == 1
+                    for index, (command, label) in enumerate(((40100, "打开达达主面板"),)):
                         buf = c.create_unicode_buffer(64)
                         menu_text(popup, index, buf, len(buf), 0x400)
                         assert menu_id(popup, index) == command and buf.value == label, (buf.value, command)
                 finally:
                     destroy(main)
-                assert "右键打开输入法工具".encode("utf-16-le") in data
+                assert "右键打开达达主面板".encode("utf-16-le") in data
+                assert "右键打开输入法工具".encode("utf-16-le") not in data
+                assert "--ime-tools".encode("utf-16-le") not in data
                 assert b"DllRegisterServer" in data and b"DllUnregisterServer" in data
                 assert b"FixtureButton" not in data
                 print("PASS", name, "language bar commands, tooltip and registration exports")
+            if name == "DaDaInput.exe":
+                assert "--panel".encode("utf-16-le") in data
+                assert "DaDa.Input.Desktop.2.Open".encode("utf-16-le") in data
+                assert "--ime-tools".encode("utf-16-le") not in data
+            if name == "DaDa.exe":
+                assert b"NotifyIcon" not in data and b"ContextMenuStrip" not in data
+                assert b"System.Windows.Forms" not in data
+                print("PASS no second tray icon or WinForms menu in panel")
             if name == "DaDaTools.exe":
                 for number in (129, 130, 132):
                     assert "小狼毫".encode("utf-16-le") not in resource(number, 5)
             if name != "DaDa.exe":
+                assert b"shell_notifyicon" not in data.lower()
                 assert b"winsparkle.dll" not in data.lower()
                 assert "小狼毫".encode("utf-16-le") not in data
         finally:

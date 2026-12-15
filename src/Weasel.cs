@@ -8,7 +8,7 @@ using System.Text.RegularExpressions;
 using Microsoft.Win32;
 
 namespace DaDa {
-    internal enum ImeState { Missing, Migrate, Incomplete, Disabled, Available, Pending, Legacy, InputUpdate, Ready, Unknown }
+    internal enum ImeState { Missing, Migrate, Update, Incomplete, Disabled, Available, Pending, Legacy, InputUpdate, Ready, Unknown }
 
     internal static class Weasel {
         const string Profile="DaDa.profile";

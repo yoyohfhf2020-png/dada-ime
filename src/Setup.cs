@@ -39,6 +39,15 @@ namespace DaDa {
         internal static ImeState Inspect(){
             string dir=Keyboard.Installed();
             if(dir!=null)return Registration.MatchesKeyboard(Machine,dir)?ImeState.Ready:ImeState.Incomplete;
+            string previous=Keyboard.Previous();
+            if(previous!=null){
+                try{
+                    if(File.Exists(Path.Combine(previous,Backup))&&
+                       Registration.PreviousMatches(Machine,previous,PreviousWasStock())&&
+                       Keyboard.PreviousFiles(previous))return ImeState.Update;
+                }catch(IOException){}catch(UnauthorizedAccessException){}
+                return ImeState.Incomplete;
+            }
             if(Machine.Read(false,Keyboard.MachineKey,"Package")!=null||
                Machine.Read(false,Registration.Startup,"DaDaIME")!=null||File.Exists(Link))return ImeState.Incomplete;
             if(Registration.Vacant(Machine))return ImeState.Missing;
@@ -48,6 +57,16 @@ namespace DaDa {
                    Machine.Read(true,Registration.Startup,"WeaselServer")==null)return ImeState.Migrate;
             }catch(IOException){}
             return ImeState.Incomplete;
+        }
+        static bool PreviousWasStock(){
+            return Object.Equals(Machine.Read(true,Registration.OldEntry,"DisplayVersion"),Keyboard.PreviousVersion);
+        }
+        static Dictionary<string,object> ReadBackup(string dir){
+            Trusted(dir);
+            string path=Path.Combine(dir,Backup);
+            if(!File.Exists(path)||(File.GetAttributes(path)&FileAttributes.ReparsePoint)!=0||
+                new FileInfo(path).Length>1024*1024)throw new InvalidDataException("安装记录不完整。");
+            return new JavaScriptSerializer().Deserialize<Dictionary<string,object>>(File.ReadAllText(path));
         }
         internal static bool Administrator(){
             using(var id=WindowsIdentity.GetCurrent())return new WindowsPrincipal(id).IsInRole(WindowsBuiltInRole.Administrator);
@@ -112,11 +131,13 @@ namespace DaDa {
                 File.Move(path,saved);
             }
         }
-        static void StockShortcuts(string dir,bool restore,Stack<Action> undo){
+        static void StockShortcuts(string dir,bool restore,Stack<Action> undo,string previous=null){
+            string prior=previous==null?null:Path.Combine(previous,"previous-links");
+            if(prior!=null&&Directory.Exists(prior))Trusted(prior);
             foreach(string group in StockGroups){
                 string publicDir=Path.Combine(Common,group);
                 string archive=Path.Combine(dir,"previous-links",group);
-                string source=restore?archive:publicDir,target=restore?publicDir:archive;
+                string source=prior!=null?Path.Combine(prior,group):restore?archive:publicDir,target=restore?publicDir:archive;
                 if(!Directory.Exists(source))continue;
                 if((File.GetAttributes(source)&FileAttributes.ReparsePoint)!=0)throw new UnauthorizedAccessException();
                 foreach(var path in Directory.GetFiles(source,"*.lnk")){
@@ -125,10 +146,15 @@ namespace DaDa {
                     string dest=Path.Combine(target,Path.GetFileName(path));
                     Directory.CreateDirectory(target);
                     if((File.GetAttributes(target)&FileAttributes.ReparsePoint)!=0)throw new UnauthorizedAccessException();
+                    if(prior!=null){
+                        File.Copy(path,dest,false);
+                        undo.Push(()=>File.Delete(dest));
+                        continue;
+                    }
                     File.Move(path,dest);
                     undo.Push(()=>{Directory.CreateDirectory(source);File.Move(dest,path);});
                 }
-                if(!Directory.EnumerateFileSystemEntries(source).Any())Directory.Delete(source,false);
+                if(prior==null&&!Directory.EnumerateFileSystemEntries(source).Any())Directory.Delete(source,false);
             }
         }
         static void Shortcut(string dir,bool remove,Stack<Action> undo){
@@ -164,24 +190,31 @@ namespace DaDa {
             stage=1;
             var state=Inspect();
             if(state==ImeState.Ready){Keyboard.Verify(Keyboard.Installed());return;}
-            bool stock=state==ImeState.Migrate;
-            if(!stock&&state!=ImeState.Missing)throw new InvalidDataException("存在其他安装。");
+            bool update=state==ImeState.Update;
+            string previous=update?Keyboard.Previous():null;
+            bool stock=update?PreviousWasStock():state==ImeState.Migrate;
+            if(update&&previous==null||!update&&!stock&&state!=ImeState.Missing)throw new InvalidDataException("存在其他安装。");
             Directory.CreateDirectory(Keyboard.Base);
             Trusted(Keyboard.Base);
             string dir=Path.Combine(Keyboard.Base,Keyboard.Version+"-"+Guid.NewGuid().ToString("N").Substring(0,16));
-            var changes=new Registration(Machine,dir,stock);
+            var changes=new Registration(Machine,dir,stock,Keyboard.Version,update);
+            // A later uninstall must restore the original machine state, even
+            // when this upgrade replaces a previously migrated 0.17.4 setup.
+            var before=update?ReadBackup(previous):changes.Snapshot();
+            new Registration(Machine,dir,stock).Validate(before);
             var undo=new Stack<Action>();
             try{
                 stage=2;
                 Keyboard.Extract(dir);
                 Trusted(dir);
-                var before=changes.Snapshot();
                 var json=new JavaScriptSerializer().Serialize(before);
                 Assets.Create(Path.Combine(dir,Backup),Assets.Utf8.GetBytes(json));
-                if(Inspect()!=state)throw new IOException("安装环境已改变。");
+                if(Inspect()!=state||update&&(!Keyboard.Same(previous,Keyboard.Previous())||stock!=PreviousWasStock()))
+                    throw new IOException("安装环境已改变。");
                 stage=3;
-                if(stock)StockShortcuts(dir,false,undo);
-                else{
+                if(stock)StockShortcuts(dir,false,undo,previous);
+                if(update)Shortcut(previous,true,undo);
+                else if(!stock){
                     foreach(bool x86 in new[]{true,false}){
                         stage=x86?4:5;
                         Register(dir,x86,false);
@@ -229,10 +262,12 @@ namespace DaDa {
             if(!Keyboard.IsInstalledCopy())throw new InvalidDataException();
             string dir=Keyboard.Installed();
             Trusted(Keyboard.Base);Trusted(dir);
-            var before=new JavaScriptSerializer().Deserialize<Dictionary<string,object>>(File.ReadAllText(Path.Combine(dir,Backup)));
+            var before=ReadBackup(dir);
             bool stock=before.Keys.Any(k=>k=="32|"+Registration.OldEntry+"|UninstallString");
             var changes=new Registration(Machine,dir,stock);
-            if(!changes.Matches()||(stock&&!StockFiles()))throw new InvalidDataException("安装信息已改变。");
+            if(!changes.Matches()||!Registration.MatchesKeyboard(Machine,dir)||(stock&&!StockFiles()))
+                throw new InvalidDataException("安装信息已改变。");
+            changes.Validate(before);
             var undo=new Stack<Action>();
             try{
                 Shortcut(dir,true,undo);
@@ -270,7 +305,7 @@ namespace DaDa {
                 default:return "未能完成安装操作，错误代码 "+code+"。";
             }
         }
-        static bool ClosePanel(){
+        internal static bool ClosePanel(){
             EventWaitHandle signal;
             if(EventWaitHandle.TryOpenExisting(App.Instance+".Remove",out signal))using(signal)signal.Set();
             for(int i=0;i<40;i++){
@@ -286,7 +321,7 @@ namespace DaDa {
             if(MessageBox.Show("卸载达达输入法、翻译面板和启动项？\n\n用户词库、输入方案和翻译设置会保留。升级前已有的键盘组件将恢复。请先完成选词并保存面板里的文字。",
                 Keyboard.Product,MessageBoxButton.OKCancel,MessageBoxImage.Question,MessageBoxResult.Cancel)!=MessageBoxResult.OK)return 0;
             try{
-                if(!ClosePanel())throw new IOException("达达面板仍在使用，请保存内容后从托盘退出，再卸载。");
+                if(!ClosePanel())throw new IOException("达达面板仍在使用，请保存内容后在「翻译与快捷键」中退出后台，再卸载。");
                 Keyboard.Stop(dir,Keyboard.Host);
                 int result=Administrator()?Elevated(true):Keyboard.Elevate("--remove-machine");
                 if(result!=0)throw new IOException(Failure(result));

@@ -51,6 +51,7 @@ namespace DaDa {
         [DllImport("user32.dll",SetLastError=true)] internal static extern bool RegisterHotKey(IntPtr h,int id,uint mod,uint key);
         [DllImport("user32.dll")] internal static extern bool UnregisterHotKey(IntPtr h,int id);
         [DllImport("user32.dll")] internal static extern uint GetClipboardSequenceNumber();
+        internal static string ReadText(){return System.Windows.Clipboard.GetText();}
         [DllImport("user32.dll")] internal static extern bool AddClipboardFormatListener(IntPtr h);
         [DllImport("user32.dll")] internal static extern bool RemoveClipboardFormatListener(IntPtr h);
         [DllImport("user32.dll")] static extern bool OpenClipboard(IntPtr hwnd);

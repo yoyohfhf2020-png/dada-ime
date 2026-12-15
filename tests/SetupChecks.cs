@@ -40,7 +40,61 @@ namespace DaDa {
                 Write(true,Registration.Rime,"WeaselRoot",Keyboard.Stock);
             }
         }
+        static void CheckVersionUpdate(string root,bool stock){
+            var machine=new ModelStore();
+            string first=Path.Combine(root,"2.5.0-1234567890abcdee");
+            string next=Path.Combine(root,"2.5.1-1234567890abcdef");
+            if(stock)machine.Stock();
+            machine.Write(false,Registration.Startup,"OtherIME","kept");
+            var prior=new Registration(machine,first,stock,Keyboard.PreviousVersion);
+            var before=prior.Snapshot();
+            string original=machine.State();
+            if(!stock)machine.SeedKeyboard(first);
+            prior.Apply(prior.Desired(),()=>{});
+            Require(Registration.PreviousMatches(machine,first,stock),"identify official 2.5.0 registration, migrated="+stock);
+            machine.Write(true,Registration.InProc,"","custom.dll");
+            Require(!Registration.PreviousMatches(machine,first,stock),"refuse to replace modified keyboard, migrated="+stock);
+            machine.Write(true,Registration.InProc,"",Registration.NewTip(first,true));
+            string old=machine.State();
+            var upgrade=new Registration(machine,next,stock,Keyboard.Version,true);
+            var remove=new Registration(machine,next,stock);
+            remove.Validate(before);
+            var broken=new Dictionary<string,object>(before);
+            broken.Remove(broken.Keys.First());
+            bool refused=false;
+            try{remove.Validate(broken);}catch(InvalidDataException){refused=true;}
+            Require(refused&&old==machine.State(),"check original rollback data before writing, migrated="+stock);
+            for(int n=1;n<=upgrade.Desired().Count;n++){
+                machine.failAt=n;
+                try{upgrade.Apply(upgrade.Desired(),()=>{machine.failAt=-1;throw new IOException("readback");});}
+                catch(IOException){}
+                machine.failAt=-1;
+                if(machine.State()!=old)throw new Exception("2.5.0 rollback failed");
+            }
+            Require(machine.State()==old,"2.5.0 survives failed upgrade writes, migrated="+stock);
+            upgrade.Apply(upgrade.Desired(),()=>{});
+            Require(remove.Matches()&&Registration.MatchesKeyboard(machine,next)&&
+                (string)machine.Read(false,Registration.Startup,"DaDaIME")=="\""+Path.Combine(next,Keyboard.Client)+"\" --background"&&
+                machine.Read(false,Registration.Startup,"WeaselServer")==null&&
+                (string)machine.Read(false,Registration.Startup,"OtherIME")=="kept"&&
+                Registration.Languages.All(lang=>(int)machine.Read(false,Registration.Tip(lang),"Enable")==(lang=="0804"?1:0)),
+                "update both TSF clients and one background command, preserve languages, migrated="+stock);
+            remove.Apply(before,()=>{
+                if(!stock){
+                    // DllUnregisterServer removes the COM entries and profiles.
+                    foreach(bool x86 in new[]{false,true}){
+                        machine.Write(x86,Registration.Com,"",null);
+                        machine.Write(x86,Registration.InProc,"",null);
+                        machine.Write(x86,Registration.InProc,"ThreadingModel",null);
+                        foreach(var lang in Registration.Languages)machine.Write(x86,Registration.Tip(lang),"Enable",null);
+                    }
+                }
+            });
+            Require(machine.State()==original,"restore pre-2.5.0 state on uninstall, migrated="+stock);
+        }
         static void CheckSetup(string qa){
+            CheckVersionUpdate(qa,true);
+            CheckVersionUpdate(qa,false);
             Require(Setup.Failure(412).Contains("32 位键盘")&&Setup.Failure(511).Contains("64 位键盘")&&
                 Setup.Failure(712).Contains("712")&&Setup.Failure(11).Contains("权限"),
                 "privacy-safe installer stage and reason");
@@ -98,7 +152,7 @@ namespace DaDa {
             upgrade.Apply(upgrade.Desired(),()=>{});
             Require(Registration.MatchesKeyboard(m,dir)&&upgrade.Matches()&&
                 m.Read(false,Registration.Startup,"WeaselServer")==null&&
-                ((string)m.Read(false,Registration.Startup,"DaDaIME")).EndsWith("DaDa.exe\" --tray")&&
+                ((string)m.Read(false,Registration.Startup,"DaDaIME")).EndsWith("DaDa.exe\" --background")&&
                 m.Read(false,Registration.Startup,"OtherIME").Equals("unrelated"),"one DaDa login entry, preserve other keyboards");
             Require(Registration.Languages.All(lang=>(int)m.Read(true,Registration.Tip(lang),"Enable")==
                 (lang=="0804"?1:0)),"retain language enable flags");
